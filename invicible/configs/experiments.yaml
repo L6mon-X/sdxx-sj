@@ -1,0 +1,162 @@
+# ============================================================
+# MSA-YOLO11: Multi-Scenario Adaptive YOLO11 Training Framework
+# 训练配置 — 最高指令来源: www 需求文档
+# ============================================================
+
+# --- 全局设置 ---
+global:
+  device: 0                    # GPU ID, 设为 "cpu" 使用 CPU
+  workers: 4                   # DataLoader 进程数
+  project_dir: "./train_framework/runs"  # 训练输出根目录
+  seed: 42                     # 随机种子 (固定保证可复现)
+  weights_dir: "./train_framework/weights"  # 最终权重输出
+
+# --- 数据集配置 (www 二) ---
+datasets:
+  helmet:
+    name: "安全帽检测"
+    path: "./datasets/helmet"
+    yaml: "./datasets/helmet/helmet.yaml"
+    classes: ["head", "helmet"]           # www: 2 类
+    description: "安全帽佩戴检测，关注 head recall"
+    train_images: 4916
+    val_images: 1413
+    test_images: 706
+
+  mask:
+    name: "口罩检测"
+    path: "./datasets/mask"
+    yaml: "./datasets/mask/mask.yaml"
+    classes: ["without_mask", "with_mask"]  # www: 2 类
+    description: "人脸口罩佩戴检测，关注 without_mask recall"
+    train_images: 4830
+    val_images: 1035
+    test_images: 1035
+
+  traffic_sign:
+    name: "交通标志检测"
+    path: "./datasets/traffic_sign"
+    yaml: "./datasets/traffic_sign/traffic_sign.yaml"
+    classes: ["prohibitory", "danger", "mandatory"]  # www: 3 类
+    description: "交通标志检测，小目标，关注 small object recall"
+    train_images: 5000   # 已增强
+    val_images: 127      # clean, 不可增强
+    test_images: 64      # clean, 不可增强
+
+  traffic_sign_clean:
+    name: "交通标志检测 (Clean Baseline)"
+    path: "./datasets/traffic_sign_clean"
+    yaml: "./datasets/traffic_sign_clean/traffic_sign_clean.yaml"
+    classes: ["prohibitory", "danger", "mandatory"]
+    description: "交通标志检测 clean baseline，仅原始 446 张训练图，用于对比增强效果"
+    train_images: 446
+    val_images: 127
+    test_images: 64
+
+# --- 模型选择 (www: 仅 YOLO11) ---
+models:
+  yolo11n:
+    name: "YOLO11n"
+    weights: "yolo11n.pt"
+    params_m: 2.6
+    description: "第一轮首选，轻量快速"
+  yolo11s:
+    name: "YOLO11s"
+    weights: "yolo11s.pt"
+    params_m: 9.4
+    description: "第二轮对比，精度更高"
+
+# --- 训练任务 (www 六: 第一轮命令) ---
+# 三个场景专用模型 + traffic_sign 的 clean vs augmented 分支
+tasks:
+  # 安全帽检测
+  helmet_yolo11n:
+    description: "安全帽检测 — YOLO11n 迁移学习"
+    model: yolo11n
+    dataset: helmet
+    imgsz: 640
+    epochs: 80
+    batch: 16
+    name: "helmet_yolo11n"
+
+  # 口罩检测
+  mask_yolo11n:
+    description: "口罩检测 — YOLO11n 迁移学习"
+    model: yolo11n
+    dataset: mask
+    imgsz: 640
+    epochs: 80
+    batch: 16
+    name: "mask_yolo11n"
+
+  # 交通标志检测 (增强版, 使用当前 ~5000 训练集)
+  traffic_sign_aug_yolo11n:
+    description: "交通标志检测 (增强数据) — YOLO11n 迁移学习"
+    model: yolo11n
+    dataset: traffic_sign
+    imgsz: 768
+    epochs: 100
+    batch: 16
+    name: "traffic_sign_aug_yolo11n"
+
+  # 交通标志检测 (clean baseline, 需单独准备 clean 数据)
+  traffic_sign_clean_yolo11n:
+    description: "交通标志检测 (clean baseline) — YOLO11n 迁移学习"
+    model: yolo11n
+    dataset: traffic_sign_clean
+    imgsz: 768
+    epochs: 100
+    batch: 16
+    name: "traffic_sign_clean_yolo11n"
+
+# --- 第二轮可选对比 (www 六.2) ---
+compare_models:
+  - yolo11n
+  - yolo11s
+
+# --- 默认训练参数 (www 六: 统一原则) ---
+default_train:
+  epochs: 80
+  imgsz: 640
+  batch: 16
+  lr: 0.001
+  optimizer: "AdamW"
+  weight_decay: 0.0005
+  momentum: 0.937
+  warmup_epochs: 3
+  cos_lr: true
+  close_mosaic: 10
+  augment: true
+  pretrained: true             # www: 全部使用预训练, 不做 scratch
+  patience: 10
+  save_period: 10
+  val_period: 1
+
+# --- hard_case 难例评估 (www 创新点四) ---
+hard_case_categories:
+  - small_object
+  - occlusion
+  - low_light
+  - blur
+  - dense_scene
+  - similar_background
+  - edge_cut
+
+# --- 评估指标 (www 九) ---
+eval:
+  conf_threshold: 0.001
+  iou_threshold: 0.6
+  max_det: 100
+  save_plots: true
+  save_json: true
+  metrics_csv: "./train_framework/reports/metrics_summary.csv"
+
+# --- 交付物 (www 十) ---
+deliverables:
+  weights:
+    - "./train_framework/weights/helmet.pt"
+    - "./train_framework/weights/mask.pt"
+    - "./train_framework/weights/traffic_sign.pt"
+  reports:
+    - "./train_framework/reports/metrics_summary.csv"
+    - "./train_framework/reports/error_cases.md"

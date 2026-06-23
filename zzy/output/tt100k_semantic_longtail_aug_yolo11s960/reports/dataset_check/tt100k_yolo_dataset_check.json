@@ -1,0 +1,42 @@
+{
+  "generated_at": "2026-06-20 01:45:35",
+  "dataset_root": "D:\\Study\\ZZY\\Chinese_traffic-sign\\datasets\\processed\\detection_longtail_aug",
+  "expected_classes": 201,
+  "splits": {
+    "train": {
+      "images": 10501,
+      "labels": 10501,
+      "boxes": 30262,
+      "empty_labels": 0,
+      "classes_with_boxes": 195,
+      "missing_labels": 0,
+      "orphan_labels": 0
+    },
+    "val": {
+      "images": 758,
+      "labels": 758,
+      "boxes": 1871,
+      "empty_labels": 0,
+      "classes_with_boxes": 128,
+      "missing_labels": 0,
+      "orphan_labels": 0
+    },
+    "test": {
+      "images": 3016,
+      "labels": 3016,
+      "boxes": 8261,
+      "empty_labels": 0,
+      "classes_with_boxes": 154,
+      "missing_labels": 0,
+      "orphan_labels": 0
+    }
+  },
+  "issues": [],
+  "warnings": [],
+  "totals": {
+    "images": 14275,
+    "labels": 14275,
+    "boxes": 40394,
+    "classes_with_boxes": 201
+  }
+}

@@ -1,0 +1,71 @@
+# Stage-2 optimization experiments for Chinese traffic-sign semantic recognition.
+
+baseline:
+  weight: output/weights/chinese_tsr_cls.pt
+  summary: output/reports/chinese_tsr_cls_test_summary.csv
+  all_predictions: output/reports/chinese_tsr_cls_all_predictions.csv
+  error_predictions: output/reports/chinese_tsr_cls_error_predictions.csv
+  confusion_pairs: output/reports/chinese_tsr_cls_confusion_pairs.csv
+  per_class_report: output/reports/chinese_tsr_cls_per_class_report.csv
+
+targets:
+  min_accuracy_watch: 0.85
+  min_wrong_watch: 4
+  top_confusion_pairs: 12
+  focus_semantic_groups:
+    - direction_prohibition
+    - warning_curve
+    - speed_limit
+    - long_tail
+
+experiments:
+  - id: stage2_imgsz384
+    description: Higher-resolution YOLO11n-cls retraining to improve arrow and symbol detail.
+    model: C:/Users/34395/anaconda3/condabin/ultralytics/yolo11n-cls.pt
+    imgsz: 384
+    batch: 0.75
+    expected_effect: Better separation of small direction-arrow details.
+  - id: stage2_yolo11s_cls
+    description: Stronger YOLO11s-cls backbone for improved feature capacity.
+    model: yolo11s-cls.pt
+    imgsz: 320
+    batch: 0.65
+    expected_effect: Better recognition of visually similar classes at the cost of slower training.
+  - id: stage2_focus_aug
+    description: Conservative augmentation and optional oversampling for hard/confused classes.
+    model: C:/Users/34395/anaconda3/condabin/ultralytics/yolo11n-cls.pt
+    imgsz: 320
+    batch: 0.75
+    augmentation:
+      degrees: 7.0
+      translate: 0.08
+      scale: 0.25
+      shear: 0.0
+      perspective: 0.0
+      flipud: 0.0
+      fliplr: 0.0
+      hsv_h: 0.004
+      hsv_s: 0.18
+      hsv_v: 0.20
+      erasing: 0.15
+    expected_effect: Reduce errors on direction-prohibition and warning-curve groups without flipping semantics.
+
+rules:
+  forbidden_augmentation:
+    - horizontal_flip
+    - vertical_flip
+  allowed_augmentation:
+    - small_rotation
+    - brightness_contrast
+    - slight_blur
+    - mild_noise
+    - small_crop_or_scale
+
+outputs:
+  root: output/stage2
+  reports_dir: output/stage2/reports
+  candidate_sets_dir: output/stage2/candidate_sets
+  runs_dir: output/stage2/runs
+  weights_dir: output/stage2/weights
+  predictions_dir: output/stage2/predictions
+  comparisons_dir: output/stage2/comparisons

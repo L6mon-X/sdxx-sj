@@ -1,0 +1,12 @@
+# YOLO dataset config for traffic sign detection.
+# GTSDB is remapped into three coarse classes for a stronger and more stable course project.
+path: C:/Users/34395/Desktop/深度学习实践课程文档/datasets/traffic_sign
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: prohibitory
+  1: danger
+  2: mandatory
+

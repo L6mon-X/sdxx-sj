@@ -1,0 +1,10 @@
+# YOLO dataset config for mask detection.
+# Current labels contain 2 classes only. Add/remap class 2 before enabling incorrect_mask.
+path: /home/lemon/实践/datasets/mask
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: without_mask
+  1: with_mask

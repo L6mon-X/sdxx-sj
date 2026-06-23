@@ -1,0 +1,3165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YOLO 多场景目标检测系统</title>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+/* ── 设计 Token ── */
+:root {
+  --primary: #1a2b5f;
+  --primary-light: #2d4aa8;
+  --primary-gradient: linear-gradient(135deg, #1a2b5f 0%, #3b5cc9 100%);
+  --accent: #3b5cc9;
+  --accent-gradient: linear-gradient(135deg, #3b5cc9 0%, #6c8cff 100%);
+  --success: #52c41a;
+  --warning: #faad14;
+  --error: #ff4d4f;
+  --bg-page: #f0f2f5;
+  --bg-card: #ffffff;
+  --border: #f0f0f0;
+  --border-light: #e8e8e8;
+  --text-primary: #1a1a2e;
+  --text-secondary: #595959;
+  --text-muted: #8c8c8c;
+  --radius-sm: 6px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,.04);
+  --shadow: 0 2px 12px rgba(0,0,0,.06);
+  --shadow-lg: 0 8px 30px rgba(0,0,0,.08);
+  --font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: var(--font-family);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  min-height: 100vh;
+  padding-top: 48px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Navbar ── */
+.navbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  height: 48px; background: rgba(255,255,255,.92);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 24px;
+}
+.nav-brand {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 1.1rem; font-weight: 700; color: var(--primary);
+}
+.nav-brand .logo {
+  width: 36px; height: 36px; border-radius: var(--radius-sm);
+  background: var(--primary-gradient);
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 1.1rem; font-weight: 800;
+}
+.nav-right { margin-left: auto; display: flex; gap: 24px; font-size: .85rem; color: var(--text-secondary); }
+.nav-right span { cursor: pointer; transition: color .2s; }
+.nav-right span:hover { color: var(--accent); }
+
+/* ── Tabs: Segmented Control ── */
+.tab-bar {
+  display: flex; gap: 0; max-width: 1200px; margin: -14px auto 0; padding: 0 24px;
+  justify-content: center; position: relative; z-index: 10;
+}
+.tab-segmented {
+  display: inline-flex; gap: 4px;
+  background: #fff; border-radius: 14px;
+  padding: 5px; box-shadow: 0 2px 16px rgba(0,0,0,.08), 0 0 0 1px rgba(0,0,0,.04);
+}
+.tab-btn {
+  padding: 8px 20px; font-size: .82rem; font-weight: 600;
+  border: none; background: transparent; color: var(--text-secondary);
+  cursor: pointer; border-radius: 10px;
+  transition: all .3s cubic-bezier(.4,0,.2,1);
+  font-family: var(--font-family);
+  position: relative; white-space: nowrap;
+  letter-spacing: .01em;
+  display: flex; align-items: center; gap: 6px;
+}
+.tab-btn .tb-icon { font-size: 1.1rem; transition: transform .3s; display: inline-flex; align-items: center; }
+.tab-btn .tb-icon svg { display: block; }
+.tab-btn:hover { color: var(--accent); background: rgba(59,92,201,.05); }
+.tab-btn:hover .tb-icon { transform: scale(1.15); }
+.tab-btn.active {
+  color: #fff; background: var(--accent-gradient);
+  box-shadow: 0 2px 8px rgba(59,92,201,.35), 0 1px 3px rgba(0,0,0,.1);
+}
+.tab-btn.active .tb-icon { transform: scale(1.1); }
+
+/* ── Hero ── */
+.hero {
+  padding: 20px 32px 16px;
+  text-align: center;
+  background: linear-gradient(180deg, #f5f7ff 0%, #f0f2f5 100%);
+}
+.hero .badge {
+  display: inline-block; padding: 3px 14px;
+  background: rgba(59,92,201,.08); color: var(--accent);
+  border-radius: 100px; font-size: .72rem; font-weight: 600;
+  margin-bottom: 8px; letter-spacing: .04em;
+}
+.hero h1 {
+  font-size: 1.5rem; font-weight: 800; color: var(--text-primary);
+  letter-spacing: .02em; line-height: 1.3; margin-bottom: 4px;
+}
+.hero h1 em {
+  font-style: normal;
+  background: var(--accent-gradient);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.hero p { font-size: .8rem; color: var(--text-secondary); max-width: 600px; margin: 0 auto; line-height: 1.5; }
+/* ── Main Layout ── */
+.container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+.main-grid {
+  display: grid; grid-template-columns: 380px 1fr; gap: 16px;
+  padding: 16px 0 40px;
+}
+.detect-grid {
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 14px;
+  padding: 12px 0 18px;
+  align-items: start;
+}
+.detect-grid.has-result {
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 0 8px;
+}
+.eval-grid {
+  display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 14px;
+  padding: 14px 0 46px;
+  align-items: start;
+}
+
+/* ── Training Results Tab ── */
+.results-grid {
+  display: grid; grid-template-columns: 1fr; gap: 24px;
+  padding: 24px 0 60px; max-width: 1200px; margin: 0 auto;
+}
+.phase-flow {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  flex-wrap: wrap; padding: 20px; background: #fafbfc; border-radius: var(--radius);
+  border: 1px solid var(--border); margin-bottom: 8px; font-size: .82rem;
+}
+.phase-node {
+  padding: 8px 18px; border-radius: 100px;
+  font-weight: 600; font-size: .8rem; white-space: nowrap;
+}
+.phase-node.p1 { background: #f0f5ff; color: #2d4aa8; }
+.phase-node.p2 { background: #e6f7ff; color: #08979c; }
+.phase-node.p3 { background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; }
+.phase-arrow { color: var(--text-muted); font-size: 1rem; }
+.exp-table { width: 100%; border-collapse: collapse; font-size: .82rem; margin-bottom: 16px; }
+.exp-table th {
+  text-align: center; padding: 10px 8px;
+  background: var(--primary); color: #fff;
+  font-weight: 600; font-size: .73rem; border: 1px solid #2d3a6e;
+}
+.exp-table td { padding: 10px 8px; text-align: center; border: 1px solid var(--border); }
+.exp-table tr.best-row td { background: #f6ffed; font-weight: 700; }
+.exp-table tr.best-row td:first-child::after { content: ' 🏆'; }
+.exp-table .gain { color: var(--success); font-weight: 700; font-size: .78rem; }
+.tag-phase {
+  display: inline-block; padding: 3px 12px; border-radius: 100px;
+  font-size: .7rem; font-weight: 700;
+}
+.tag-phase.tsrd { background: #f0f5ff; color: #2d4aa8; }
+.tag-phase.tt100k { background: #f6ffed; color: #389e0d; }
+.highlight-val { color: var(--accent); font-weight: 700; }
+.best-val { color: var(--success); font-weight: 700; }
+.warn-val { color: var(--warning); font-weight: 600; }
+.muted-note { font-size: .75rem; color: var(--text-muted); margin-top: 6px; line-height: 1.5; }
+.info-banner {
+  padding: 12px 18px; border-radius: var(--radius-sm);
+  font-size: .8rem; line-height: 1.6;
+}
+.info-banner.tip { background: #f6ffed; border: 1px solid #b7eb8f; color: #135200; }
+.info-banner.info { background: #f0f5ff; border: 1px solid #adc6ff; color: #1d39c4; }
+.citation {
+  font-size: .72rem; color: var(--text-muted);
+  padding: 8px 12px; background: #fafbfc; border-radius: var(--radius-sm);
+  border-left: 3px solid var(--accent);
+}
+
+/* ── Card ── */
+.card {
+  background: var(--bg-card); border-radius: var(--radius);
+  border: 1px solid var(--border); box-shadow: var(--shadow);
+  padding: 16px 20px;
+}
+.detect-grid .card { padding: 12px 16px; }
+.detect-grid.has-result .card { padding: 10px 12px; }
+.card-header {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 14px; padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.detect-grid .card-header { margin-bottom: 10px; padding-bottom: 8px; }
+.detect-grid.has-result .card-header {
+  margin-bottom: 7px;
+  padding-bottom: 6px;
+}
+.card-header .dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent-gradient);
+}
+.card-title { font-size: 1rem; font-weight: 700; color: var(--text-primary); }
+
+/* ── Upload Zone ── */
+.upload-zone {
+  border: 2px dashed var(--border-light); border-radius: var(--radius-sm);
+  padding: 20px 16px; text-align: center; cursor: pointer;
+  transition: all .25s; margin-bottom: 14px; position: relative;
+  background: #fafbfc;
+}
+.detect-grid .upload-zone { padding: 14px 12px; margin-bottom: 10px; }
+.detect-grid.has-result .upload-zone {
+  padding: 7px 8px;
+  margin-bottom: 7px;
+}
+.upload-zone:hover, .upload-zone.drag {
+  border-color: var(--accent); background: rgba(59,92,201,.03);
+}
+.upload-zone .upload-icon {
+  width: 40px; height: 40px; margin: 0 auto 8px;
+  border-radius: 50%; background: #f0f5ff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.3rem;
+}
+.upload-zone p { color: var(--text-secondary); font-size: .82rem; }
+.upload-zone .hint { color: var(--text-muted); font-size: .72rem; margin-top: 4px; }
+.upload-zone.small { padding: 20px 16px; }
+.upload-zone.small .upload-icon { width: 40px; height: 40px; font-size: 1.2rem; margin-bottom: 8px; }
+
+.uploaded-preview { position: relative; border-radius: var(--radius); overflow: hidden; }
+.uploaded-preview img {
+  width: 100%;
+  display: block;
+  height: 150px;
+  object-fit: contain;
+  background: #fff;
+  border-radius: var(--radius-sm);
+}
+.detect-grid .uploaded-preview img { height: 110px; }
+.detect-grid.has-result .uploaded-preview img { height: 96px; }
+.uploaded-preview .clear {
+  position: absolute; top: 8px; right: 8px;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: rgba(0,0,0,.5); color: #fff; border: none;
+  cursor: pointer; font-size: .9rem; display: flex; align-items: center; justify-content: center;
+}
+
+/* ── Thumbnail Grid ── */
+.thumb-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; margin-bottom: 16px; }
+.thumb-item {
+  width: 56px; height: 56px; border-radius: var(--radius-sm);
+  overflow: hidden; position: relative; border: 2px solid var(--border);
+}
+.thumb-item img { width: 100%; height: 100%; object-fit: cover; }
+.thumb-item .rm {
+  position: absolute; top: 0; right: 0;
+  width: 18px; height: 18px; background: rgba(0,0,0,.6); color: #fff;
+  border: none; cursor: pointer; font-size: .6rem; display: flex; align-items: center; justify-content: center;
+  border-radius: 0 0 0 var(--radius-sm);
+}
+.thumb-count {
+  display: flex; align-items: center; justify-content: center;
+  width: 56px; height: 56px; border-radius: var(--radius-sm);
+  background: var(--accent); color: #fff; font-size: .75rem; font-weight: 700;
+}
+
+/* ── Form Controls ── */
+.form-group { margin-bottom: 12px; }
+.detect-grid .form-group { margin-bottom: 9px; }
+.detect-grid.has-result .form-group { margin-bottom: 6px; }
+.form-label { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.form-label span { font-size: .78rem; font-weight: 600; color: var(--text-primary); }
+.form-label .val { font-size: .75rem; color: var(--accent); font-weight: 700; }
+
+.select-wrap { position: relative; }
+.select-wrap select {
+  width: 100%; padding: 10px 14px;
+  background: #fafbfc; border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm); font-size: .85rem; color: var(--text-primary);
+  appearance: none; cursor: pointer; transition: border .2s;
+  font-family: var(--font-family);
+}
+.select-wrap select:focus { outline: none; border-color: var(--accent); }
+.select-wrap::after {
+  content: '▾'; position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+  font-size: .7rem; color: var(--text-muted); pointer-events: none;
+}
+
+/* ── Scene Selector ── */
+.scene-grid {
+  display: grid; grid-template-columns: 1fr; gap: 6px; margin-bottom: 14px;
+}
+.detect-grid .scene-grid { gap: 5px; margin-bottom: 10px; }
+.detect-grid.has-result .scene-grid {
+  gap: 4px;
+  margin-bottom: 7px;
+}
+.scene-card {
+  padding: 8px 11px; border-radius: 8px;
+  border: 1.5px solid var(--border-light);
+  background: #fafbfc; cursor: pointer;
+  transition: all .25s cubic-bezier(.4,0,.2,1);
+  display: flex; align-items: center; gap: 8px;
+  position: relative; overflow: hidden;
+}
+.detect-grid .scene-card { padding: 7px 10px; }
+.detect-grid.has-result .scene-card {
+  padding: 5px 8px;
+  gap: 6px;
+}
+.scene-card:hover {
+  border-color: var(--accent); background: #f5f7ff;
+  transform: translateY(-1px); box-shadow: 0 2px 8px rgba(59,92,201,.12);
+}
+.scene-card.active {
+  border-color: var(--accent); background: rgba(59,92,201,.06);
+  box-shadow: 0 0 0 3px rgba(59,92,201,.12);
+}
+.scene-card .sc-icon {
+  width: 30px; height: 30px; border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1rem; flex-shrink: 0;
+  background: #f0f5ff; transition: all .25s;
+  color: var(--accent);
+}
+.detect-grid.has-result .scene-card .sc-icon {
+  width: 24px;
+  height: 24px;
+}
+.scene-card .sc-icon svg { stroke: currentColor; }
+.scene-card.active .sc-icon {
+  background: var(--accent-gradient); color: #fff;
+}
+.scene-card .sc-info { min-width: 0; }
+.scene-card .sc-name {
+  font-size: .8rem; font-weight: 700; color: var(--text-primary);
+  line-height: 1.2;
+}
+.detect-grid.has-result .scene-card .sc-name { font-size: .74rem; }
+.scene-card .sc-hint {
+  font-size: .68rem; color: var(--text-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.detect-grid.has-result .scene-card .sc-hint { font-size: .62rem; }
+.scene-card .sc-check {
+  position: absolute; top: 6px; right: 6px;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--accent-gradient); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .6rem; opacity: 0; transform: scale(.5);
+  transition: all .25s;
+}
+.scene-card.active .sc-check { opacity: 1; transform: scale(1); }
+
+.model-choice-grid {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.detect-grid.has-result .model-choice-grid {
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.model-choice {
+  position: relative;
+  padding: 8px 10px;
+  border: 1.5px solid var(--border-light);
+  border-radius: 8px;
+  background: #fafbfc;
+  cursor: pointer;
+  transition: all .2s;
+}
+.detect-grid.has-result .model-choice { padding: 6px 8px; }
+.model-choice:hover {
+  border-color: var(--accent);
+  background: #f5f7ff;
+  transform: translateY(-1px);
+}
+.model-choice.active {
+  border-color: var(--accent);
+  background: rgba(59,92,201,.06);
+  box-shadow: 0 0 0 3px rgba(59,92,201,.12);
+}
+.model-choice .model-title {
+  padding-right: 22px;
+  font-size: .76rem;
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.model-choice .model-desc {
+  margin-top: 3px;
+  font-size: .66rem;
+  line-height: 1.25;
+  color: var(--text-muted);
+}
+.model-choice .model-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+.model-choice .model-meta span {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: var(--accent);
+  font-size: .62rem;
+  font-weight: 700;
+}
+.model-choice .model-check {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--accent-gradient);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .58rem;
+  opacity: 0;
+  transform: scale(.5);
+  transition: all .2s;
+}
+.model-choice.active .model-check { opacity: 1; transform: scale(1); }
+
+input[type=range] { width: 100%; accent-color: var(--accent); }
+
+/* ── Buttons ── */
+.btn-primary {
+  width: 100%; padding: 10px 20px;
+  background: var(--primary-gradient);
+  color: #fff; border: none; border-radius: var(--radius-sm);
+  font-size: .88rem; font-weight: 600; cursor: pointer;
+  transition: all .25s; font-family: var(--font-family);
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.btn-primary:hover { opacity: .92; transform: translateY(-1px); box-shadow: var(--shadow-lg); }
+.btn-primary:disabled { opacity: .4; cursor: not-allowed; transform: none; box-shadow: none; }
+.detect-grid.has-result .btn-primary { padding: 8px 16px; }
+.model-pill {
+  padding: 10px 14px;
+  background: #f0f5ff;
+  border-radius: var(--radius-sm);
+  font-size: .8rem;
+  color: var(--accent);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.25;
+}
+.model-pill svg { flex-shrink: 0; }
+.model-pill span { min-width: 0; overflow-wrap: anywhere; }
+.detect-grid.has-result .model-pill {
+  padding: 7px 10px;
+  font-size: .72rem;
+  gap: 6px;
+}
+.config-summary {
+  display: grid;
+  gap: 8px;
+}
+.summary-card {
+  background: #fafbfc;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+}
+.summary-kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: .74rem;
+  border-bottom: 1px solid var(--border);
+}
+.summary-kv:last-child { border-bottom: none; }
+.summary-kv span:first-child { color: var(--text-muted); }
+.summary-kv span:last-child {
+  color: var(--text-primary);
+  font-weight: 700;
+  text-align: right;
+}
+.summary-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.summary-actions .btn-secondary,
+.summary-actions .btn-primary {
+  width: 100%;
+  padding: 7px 8px;
+  font-size: .72rem;
+}
+.config-details {
+  display: grid;
+  gap: 0;
+}
+.btn-secondary {
+  padding: 7px 14px;
+  background: #fff; color: var(--accent); border: 1px solid var(--accent);
+  border-radius: var(--radius-sm); font-size: .78rem; font-weight: 600;
+  cursor: pointer; transition: all .25s; font-family: var(--font-family);
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.btn-secondary:hover { background: rgba(59,92,201,.04); }
+
+/* ── Result Panel ── */
+.result-empty { text-align: center; padding: 40px 20px; }
+.result-empty .empty-icon {
+  width: 56px; height: 56px; margin: 0 auto 10px;
+  border-radius: 50%; background: #f0f5ff;
+  display: flex; align-items: center; justify-content: center; font-size: 1.5rem;
+}
+.result-empty p { color: var(--text-muted); font-size: .82rem; }
+
+.stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+.stat-card {
+  background: #fafbfc; border-radius: var(--radius-sm); padding: 10px 12px;
+  text-align: center; border: 1px solid var(--border);
+}
+.stat-value { font-size: 1.25rem; font-weight: 800; color: var(--primary); }
+.stat-label { font-size: .68rem; color: var(--text-muted); margin-top: 2px; }
+.stat-card.accent .stat-value { color: var(--accent); }
+.stat-card.success .stat-value { color: var(--success); }
+.stat-card.warning .stat-value { color: var(--warning); }
+
+.tags-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.tag {
+  padding: 3px 10px; border-radius: 100px; font-size: .72rem; font-weight: 600;
+  background: rgba(59,92,201,.06); color: var(--accent);
+  border: 1px solid rgba(59,92,201,.15);
+}
+
+.result-img-wrap {
+  border-radius: var(--radius-sm); overflow: hidden;
+  border: 1px solid var(--border); margin-bottom: 12px;
+}
+.result-img-wrap img { width: 100%; display: block; max-height: 320px; object-fit: contain; background: #f5f5f5; }
+
+.result-card {
+  position: relative;
+  min-height: 420px;
+  max-height: calc(100vh - 190px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.result-card.has-result {
+  min-height: 0;
+}
+.detect-grid.has-result .result-card.has-result {
+  height: fit-content;
+  max-height: none;
+  overflow: visible;
+}
+.result-card .card-header { flex: 0 0 auto; }
+.result-compact {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto auto auto;
+  align-content: start;
+  gap: 8px;
+}
+.detect-grid.has-result .result-compact { gap: 6px; }
+.result-compact .stat-row {
+  gap: 8px;
+  margin-bottom: 0;
+}
+.detect-grid.has-result .result-compact .stat-row { gap: 6px; }
+.result-compact .stat-card {
+  padding: 7px 8px;
+  min-width: 0;
+}
+.detect-grid.has-result .result-compact .stat-card { padding: 5px 6px; }
+.result-compact .stat-value {
+  font-size: 1rem;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.detect-grid.has-result .result-compact .stat-value { font-size: .9rem; }
+.result-compact .stat-label {
+  font-size: .62rem;
+  white-space: nowrap;
+}
+.result-compact .tags-row {
+  margin-bottom: 0;
+  max-height: 28px;
+  overflow: hidden;
+}
+.detect-grid.has-result .result-compact .tags-row { max-height: 22px; }
+.result-compact .tag {
+  padding: 2px 8px;
+  font-size: .68rem;
+}
+.result-main {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, .85fr);
+  gap: 10px;
+}
+.detect-grid.has-result .result-main {
+  grid-template-columns: minmax(0, 1.45fr) minmax(240px, .75fr);
+  gap: 8px;
+}
+.result-visual,
+.result-side {
+  min-height: 0;
+}
+.result-visual {
+  display: flex;
+  flex-direction: column;
+}
+.result-visual .view-toggle {
+  flex: 0 0 auto;
+  margin-bottom: 6px !important;
+}
+.result-visual > .result-img-wrap {
+  flex: 0 1 auto;
+  width: 100%;
+  aspect-ratio: var(--img-ratio, 16 / 9);
+  max-height: min(42vh, 340px);
+}
+.result-visual .compare-grid {
+  flex: 0 1 auto;
+  min-height: 0;
+  align-items: start;
+  grid-template-columns: 1fr;
+}
+.result-visual .result-img-wrap {
+  margin-bottom: 0;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.result-visual .result-img-wrap img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+.result-visual .compare-grid {
+  gap: 8px;
+}
+.result-visual .compare-grid > div {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.result-visual .compare-grid .result-img-wrap {
+  flex: 0 1 auto;
+  width: 100%;
+  aspect-ratio: var(--img-ratio, 16 / 9);
+  max-height: min(34vh, 260px);
+}
+.result-visual .compare-grid p {
+  flex: 0 0 auto;
+  margin-bottom: 4px !important;
+}
+.result-side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+  min-height: 0;
+}
+.result-side .chart-row {
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 0 !important;
+  flex: 0 0 auto;
+}
+.detect-grid.has-result .result-side .chart-row { height: 78px; }
+.result-side .chart-wrap {
+  min-width: 0;
+  margin-bottom: 0;
+  padding: 7px !important;
+  display: flex;
+  flex-direction: column;
+}
+.detect-grid.has-result .result-side .chart-wrap { padding: 5px 6px !important; }
+.result-side .chart-wrap p {
+  font-size: .68rem !important;
+  margin-bottom: 4px !important;
+  white-space: nowrap;
+}
+.detect-grid.has-result .result-side .chart-wrap p {
+  font-size: .62rem !important;
+  margin-bottom: 2px !important;
+}
+.result-side .chart-wrap canvas {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 52px !important;
+  max-height: 52px !important;
+}
+.result-table-block {
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  margin-top: 0 !important;
+}
+.result-table-block > div:first-child {
+  flex: 0 0 auto;
+}
+.result-table-block .detect-scroll {
+  /* 新增：检测清单表格撑满右侧剩余空间，减少底部空白并保留内部滚动。 */
+  flex: 1 1 auto;
+  min-height: 62px;
+  max-height: none;
+  overflow-y: auto;
+  margin-bottom: 0;
+}
+.result-compact .action-bar {
+  margin-top: 6px !important;
+  gap: 6px !important;
+}
+.result-compact .btn-secondary {
+  padding: 6px 10px;
+  font-size: .72rem;
+}
+.result-compact [style*="报告已复制"] {
+  margin-top: 4px !important;
+  padding: 4px 10px !important;
+  font-size: .72rem !important;
+}
+
+.detect-table { width: 100%; border-collapse: collapse; font-size: .76rem; }
+.detect-table th {
+  text-align: left; padding: 6px 10px;
+  background: #fafbfc; color: var(--text-secondary);
+  font-weight: 600; font-size: .7rem; border-bottom: 1.5px solid var(--border);
+}
+.detect-table td { padding: 5px 10px; border-bottom: 1px solid var(--border); }
+.detect-grid.has-result .detect-table { font-size: .7rem; }
+.detect-grid.has-result .detect-table th {
+  padding: 4px 6px;
+  font-size: .64rem;
+}
+.detect-grid.has-result .detect-table td { padding: 3px 6px; }
+.detect-table tr:hover td { background: #fafbfc; }
+.detect-scroll { max-height: 200px; overflow-y: auto; margin-bottom: 10px; }
+
+.conf-bar {
+  display: inline-block; width: 50px; height: 4px;
+  border-radius: 2px; background: #f0f0f0;
+  vertical-align: middle; margin-left: 6px; overflow: hidden;
+}
+.conf-fill { height: 100%; border-radius: 2px; background: var(--accent-gradient); }
+
+/* ── Loading ── */
+.loading-overlay {
+  position: absolute; inset: 0; border-radius: var(--radius-lg);
+  background: rgba(255,255,255,.85); backdrop-filter: blur(4px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 16px; z-index: 10;
+}
+.spinner {
+  width: 44px; height: 44px; border: 3px solid var(--border);
+  border-top-color: var(--accent); border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { font-size: .88rem; color: var(--text-secondary); }
+
+/* ── Eval Section ── */
+.eval-config-card {
+  height: fit-content;
+  position: sticky;
+  top: 60px;
+}
+.eval-grid .eval-config-card {
+  padding: 12px 14px;
+}
+.eval-grid .eval-config-card .card-header {
+  margin-bottom: 8px;
+  padding-bottom: 7px;
+}
+.eval-grid .eval-config-card .scene-grid {
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.eval-grid .eval-config-card .scene-card {
+  padding: 6px 8px;
+  gap: 6px;
+}
+.eval-grid .eval-config-card .sc-icon {
+  width: 24px;
+  height: 24px;
+}
+.eval-grid .eval-config-card .sc-name { font-size: .74rem; }
+.eval-grid .eval-config-card .sc-hint { font-size: .62rem; }
+.eval-grid .eval-config-card .form-group { margin-bottom: 8px; }
+.eval-grid .eval-config-card .upload-zone.small {
+  padding: 10px 10px;
+  margin-bottom: 8px;
+}
+.eval-grid .eval-config-card .upload-zone.small .upload-icon {
+  width: 30px;
+  height: 30px;
+  margin-bottom: 5px;
+}
+.eval-grid .eval-config-card .upload-zone p { font-size: .74rem; }
+.eval-grid .eval-config-card .upload-zone .hint { font-size: .64rem; }
+.eval-grid .eval-config-card .thumb-grid {
+  gap: 5px;
+  margin: 6px 0 4px;
+}
+.eval-grid .eval-config-card .thumb-item,
+.eval-grid .eval-config-card .thumb-count {
+  width: 38px;
+  height: 38px;
+}
+.eval-grid .eval-config-card .model-choice-grid {
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.eval-grid .eval-config-card .model-choice {
+  padding: 6px 8px;
+}
+.eval-grid .eval-config-card .model-title { font-size: .7rem; }
+.eval-grid .eval-config-card .model-desc { font-size: .6rem; }
+.eval-grid .eval-config-card .model-meta { margin-top: 4px; }
+.eval-grid .eval-config-card .model-meta span {
+  font-size: .58rem;
+  padding: 1px 5px;
+}
+.eval-clear-btn {
+  width: 100%;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+.eval-dashboard {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.eval-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+}
+.eval-title-block {
+  min-width: 0;
+}
+.eval-title {
+  font-size: .92rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+.eval-subtitle {
+  margin-top: 2px;
+  font-size: .7rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eval-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.eval-actions .btn-secondary {
+  padding: 6px 10px;
+  font-size: .7rem;
+}
+.eval-status-panel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-secondary);
+  font-size: .78rem;
+}
+.eval-status-panel .spinner {
+  width: 22px;
+  height: 22px;
+  border-width: 2px;
+  flex-shrink: 0;
+}
+.eval-status-panel strong {
+  display: block;
+  color: var(--text-primary);
+  font-size: .82rem;
+  margin-bottom: 2px;
+}
+.eval-status-panel.idle {
+  background: #fafbfc;
+}
+.eval-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.eval-kpi {
+  min-width: 0;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+}
+.eval-kpi .label {
+  font-size: .66rem;
+  color: var(--text-muted);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.eval-kpi .value {
+  margin-top: 4px;
+  font-size: 1.12rem;
+  line-height: 1.1;
+  font-weight: 850;
+  color: var(--primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eval-kpi .hint {
+  margin-top: 3px;
+  font-size: .64rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eval-kpi.accent .value { color: var(--accent); }
+.eval-kpi.success .value { color: var(--success); }
+.eval-kpi.warning .value { color: var(--warning); }
+.eval-panel {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  padding: 12px;
+  min-width: 0;
+}
+.eval-panel.compact {
+  padding: 10px;
+}
+.eval-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 9px;
+}
+.eval-section-head .section-title {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.eval-section-note {
+  font-size: .68rem;
+  color: var(--text-muted);
+}
+.eval-visual-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.eval-mini-btn {
+  padding: 5px 9px;
+  font-size: .68rem;
+}
+.tt100k-preset-box {
+  display: grid;
+  gap: 7px;
+  padding: 9px;
+  margin: 8px 0 10px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.tt100k-preset-title {
+  font-size: .72rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.tt100k-preset-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+.tt100k-preset-path {
+  font-size: .62rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+  word-break: break-all;
+}
+.eval-chart-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  gap: 10px;
+}
+.eval-chart-grid.single {
+  grid-template-columns: 1fr;
+}
+.eval-chart-grid.single .eval-chart-stack {
+  display: none;
+}
+.eval-chart-stack {
+  display: grid;
+  gap: 10px;
+}
+.eval-chart-stack .chart-wrap {
+  min-height: 155px;
+}
+.eval-chart-stack .chart-wrap canvas {
+  height: 132px !important;
+}
+.eval-warning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: .72rem;
+  color: var(--warning);
+  padding: 8px 10px;
+  background: #fffbe6;
+  border-radius: var(--radius-sm);
+  border: 1px solid #ffe58f;
+}
+.eval-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.artifact-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.artifact-block {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #fafbfc;
+}
+.artifact-block strong {
+  font-size: .72rem;
+  color: var(--text-primary);
+}
+.artifact-block a {
+  min-width: 0;
+  color: var(--accent);
+  font-size: .66rem;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.artifact-block a:hover {
+  text-decoration: underline;
+}
+.eval-model-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: .82rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.eval-table-scroll {
+  max-height: 260px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.eval-table-scroll .detect-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.eval-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+}
+.eval-gallery .gallery-card {
+  border-radius: var(--radius-sm);
+  cursor: zoom-in;
+}
+.eval-gallery .gallery-card img {
+  height: 122px;
+  object-fit: contain;
+  background: #f6f7fb;
+}
+.eval-gallery .gallery-info {
+  padding: 6px 8px;
+  display: grid;
+  gap: 2px;
+}
+.eval-gallery .gallery-info span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.metrics-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.metrics-table th {
+  text-align: center; padding: 8px 7px;
+  background: var(--primary); color: #fff;
+  font-weight: 600; font-size: .73rem; border: 1px solid #2d3a6e;
+}
+.metrics-table td {
+  padding: 8px 7px; text-align: center; border: 1px solid var(--border);
+  font-size: .78rem;
+}
+.metrics-table tr.best td { background: #f6ffed; font-weight: 700; }
+.metrics-table .metric-highlight { color: var(--success); font-weight: 700; }
+.metrics-table .metric-na { color: var(--text-muted); font-style: italic; }
+
+.chart-wrap {
+  position: relative; width: 100%; margin-bottom: 0;
+  border-radius: var(--radius-sm); border: 1px solid var(--border);
+  padding: 10px 12px; background: #fafbfc;
+}
+.chart-wrap canvas { max-height: 190px; }
+
+.image-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.gallery-card {
+  border-radius: var(--radius); overflow: hidden;
+  border: 1px solid var(--border); background: #fff;
+  transition: transform .2s;
+}
+.gallery-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.gallery-card img { width: 100%; display: block; }
+.gallery-card .gallery-info {
+  padding: 8px 12px; font-size: .75rem; color: var(--text-secondary);
+  display: flex; justify-content: space-between;
+}
+
+/* 新增：评估可视化结果改为页面内放大预览，避免全屏弹窗遮罩卡住页面。 */
+.eval-preview-inline {
+  margin: 0 0 12px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #f8f9fc;
+  outline: none;
+}
+.eval-preview-dialog {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 8px;
+}
+.eval-preview-image-wrap {
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #fff;
+}
+.eval-preview-image {
+  display: block;
+  max-width: 100%;
+  max-height: min(62vh, 620px);
+  object-fit: contain;
+}
+.eval-preview-close,
+.eval-preview-nav {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,.92);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: transform .18s, background .18s;
+}
+.eval-preview-close:hover,
+.eval-preview-nav:hover {
+  background: #eef3ff;
+  color: var(--accent);
+}
+.eval-preview-close {
+  top: 10px;
+  right: 10px;
+  min-width: 72px;
+  height: 36px;
+  padding: 0 12px;
+  gap: 5px;
+  border-radius: 999px;
+  z-index: 2;
+  font-size: .74rem;
+  font-weight: 700;
+}
+.eval-preview-nav {
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+}
+.eval-preview-nav:hover {
+  transform: translateY(-50%) scale(1.04);
+}
+.eval-preview-nav:disabled {
+  opacity: .38;
+  cursor: not-allowed;
+}
+.eval-preview-nav.prev { left: 12px; }
+.eval-preview-nav.next { right: 12px; }
+.eval-preview-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #fff;
+}
+.eval-preview-meta strong,
+.eval-preview-meta span {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eval-preview-meta strong {
+  font-size: .86rem;
+  color: var(--text-primary);
+}
+.eval-preview-meta span {
+  margin-top: 2px;
+  font-size: .72rem;
+  color: var(--text-muted);
+}
+.eval-preview-count {
+  flex-shrink: 0;
+  font-size: .8rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+.eval-preview-hint {
+  text-align: center;
+  font-size: .72rem;
+  color: var(--text-muted);
+}
+
+.section-title {
+  font-size: .9rem; font-weight: 700; color: var(--text-primary);
+  margin-bottom: 12px; padding-bottom: 8px;
+  border-bottom: 2px solid var(--border);
+  display: flex; align-items: center; gap: 8px;
+}
+.section-title .idx {
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--accent-gradient); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .7rem; font-weight: 700;
+}
+
+.confusion-matrix { overflow-x: auto; margin-bottom: 16px; }
+.confusion-matrix table { border-collapse: collapse; font-size: .7rem; min-width: 100%; }
+.confusion-matrix th {
+  padding: 6px 8px; background: #1a2b5f; color: #fff;
+  font-weight: 600; border: 1px solid #2d3a6e;
+}
+.confusion-matrix td {
+  padding: 6px 8px; text-align: center; border: 1px solid var(--border);
+}
+.confusion-matrix td.diag { background: #dcfce7; font-weight: 700; }
+.confusion-matrix td.has-val { background: #fff7ed; }
+
+.chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+@media (max-width: 960px) { .chart-row { grid-template-columns: 1fr; } }
+
+/* ── View Toggle Buttons ── */
+.view-toggle { display: flex; gap: 6px; margin-bottom: 8px; }
+.view-btn {
+  padding: 4px 12px; border: 1px solid var(--border-light);
+  background: #fff; border-radius: 100px; font-size: .73rem;
+  cursor: pointer; transition: all .2s; font-family: var(--font-family);
+  color: var(--text-secondary);
+}
+.view-btn:hover { border-color: var(--accent); color: var(--accent); }
+.view-btn.active {
+  background: var(--accent-gradient); color: #fff; border-color: transparent;
+}
+
+/* ── Compare Grid ── */
+.compare-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+}
+@media (max-width: 600px) { .compare-grid { grid-template-columns: 1fr; } }
+
+/* ── Class Dot ── */
+.cls-dot {
+  display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+  margin-right: 6px; vertical-align: -1px;
+}
+
+/* ── Action Bar ── */
+.action-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+
+.export-bar {
+  display: flex; gap: 12px; flex-wrap: wrap;
+  padding: 16px; background: #fafbfc; border-radius: var(--radius);
+  border: 1px solid var(--border); margin-bottom: 20px;
+}
+
+/* ── Footer ── */
+.footer {
+  text-align: center; padding: 12px;
+  font-size: .72rem; color: var(--text-muted);
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 960px) {
+  .main-grid, .eval-grid { grid-template-columns: 1fr; }
+  .eval-config-card { position: static; }
+  .eval-topbar { align-items: stretch; flex-direction: column; }
+  .eval-actions { justify-content: flex-start; }
+  .eval-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .eval-chart-grid { grid-template-columns: 1fr; }
+  .artifact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .eval-chart-grid.single .eval-chart-stack { display: none; }
+  .result-card,
+  .result-card.has-result,
+  .detect-grid.has-result .result-card.has-result {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .result-main { grid-template-columns: 1fr; }
+}
+@media (max-height: 850px) {
+  .footer { display: none; }
+  .result-card { max-height: calc(100vh - 150px); }
+  .result-card.has-result { height: fit-content; }
+  .detect-grid.has-result {
+    padding: 6px 0 6px;
+  }
+  .detect-grid.has-result .result-card.has-result {
+    height: fit-content;
+    max-height: none;
+  }
+}
+@media (max-height: 720px) {
+  .detect-grid.has-result {
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 8px;
+    padding: 4px 0 4px;
+  }
+  .detect-grid.has-result .result-card.has-result {
+    height: fit-content;
+    max-height: none;
+  }
+  .detect-grid.has-result .result-side .chart-row { height: 68px; }
+  .result-side .chart-wrap canvas {
+    height: 42px !important;
+    max-height: 42px !important;
+  }
+  .result-compact .btn-secondary {
+    padding: 5px 8px;
+    font-size: .68rem;
+  }
+}
+@media (max-width: 960px) {
+  .detect-grid.has-result {
+    grid-template-columns: 1fr;
+  }
+  .detect-grid.has-result .result-main {
+    grid-template-columns: 1fr;
+  }
+  .detect-grid.has-result .result-card.has-result {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .detect-grid.has-result .result-side .chart-row {
+    height: auto;
+  }
+}
+@media (max-width: 600px) {
+  .eval-kpi-grid { grid-template-columns: 1fr; }
+  .eval-gallery { grid-template-columns: 1fr; }
+  .artifact-grid { grid-template-columns: 1fr; }
+  .eval-subtitle { white-space: normal; }
+  .eval-actions .btn-secondary { flex: 1; justify-content: center; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="nav-brand">
+      <div class="logo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><circle cx="15.5" cy="8.5" r="1.5"/><circle cx="12" cy="15" r="2"/></svg>
+      </div>
+      YOLO Vision
+    </div>
+    <div class="nav-right">
+      <span>深度学习应用实践课程</span>
+      <span>2026</span>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="container">
+      <div class="badge">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="display:inline-block;vertical-align:-2px;margin-right:4px"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        YOLOv11 · invicible 驱动 · 目标检测 · 模型评估
+      </div>
+      <h1>多场景<em>目标检测</em>交互系统</h1>
+      <p>基于 invicible（MSA-YOLO11）训练框架，提供安全帽、口罩固定检测模型，交通标志支持 3 类模型与 TT100K 201 类细粒度模型切换。上传图片，选择场景，即刻获得检测结果与量化分析报告。</p>
+    </div>
+  </section>
+
+  <!-- Tab Bar -->
+  <div class="tab-bar">
+    <div class="tab-segmented">
+      <button class="tab-btn" :class="{active:activeTab==='detect'}" @click="activeTab='detect'">
+        <span class="tb-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        </span> 单图检测
+      </button>
+      <button class="tab-btn" :class="{active:activeTab==='evaluate'}" @click="activeTab='evaluate'">
+        <span class="tb-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        </span> 模型评估与可视化
+      </button>
+    </div>
+  </div>
+
+  <div class="container">
+
+    <!-- ════════════════════════════════════════════ -->
+    <!-- Tab 1: 单图检测 -->
+    <!-- ════════════════════════════════════════════ -->
+    <div class="main-grid detect-grid" :class="{ 'has-result': result }" v-if="activeTab==='detect'">
+      <!-- Left: Control Panel -->
+      <div class="card" style="height:fit-content;position:sticky;top:64px">
+        <div class="card-header">
+          <div class="dot"></div>
+          <span class="card-title">{{ result && !showConfigDetails ? '检测摘要' : '检测配置' }}</span>
+        </div>
+
+        <template v-if="result && !showConfigDetails">
+          <div class="config-summary">
+            <div class="uploaded-preview">
+              <img :src="uploadedImage" alt="预览">
+              <button class="clear" @click.stop="clearImage">✕</button>
+            </div>
+            <div class="summary-card">
+              <div class="summary-kv"><span>场景</span><span>{{ activeScene?.name }}</span></div>
+              <div class="summary-kv"><span>模型</span><span>{{ result?.model_name || activeModelName }}</span></div>
+              <div class="summary-kv"><span>置信度 / IoU</span><span>{{ conf }} / {{ iou }}</span></div>
+              <div class="summary-kv"><span>结果</span><span>{{ result.total }} 个目标 · {{ result.infer_time_ms }}ms</span></div>
+            </div>
+            <div class="summary-actions">
+              <button class="btn-secondary" @click="showConfigDetails = true">调整参数</button>
+              <button class="btn-primary" :disabled="detecting" @click="runDetection">
+                <span v-if="detecting">检测中...</span>
+                <span v-else>重新检测</span>
+              </button>
+            </div>
+          </div>
+        </template>
+
+        <template v-else>
+          <div class="config-details">
+            <div class="upload-zone"
+                 :class="{ drag: isDragging }"
+                 @click="$refs.fileInput.click()"
+                 @dragover.prevent="isDragging=true"
+                 @dragleave="isDragging=false"
+                 @drop.prevent="onDrop">
+              <template v-if="!uploadedImage">
+                <div class="upload-icon">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3b5cc9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+                  </svg>
+                </div>
+                <p>点击上传或拖拽图片到此处</p>
+                <p class="hint">支持 JPG / PNG / WebP 格式</p>
+              </template>
+              <div v-else class="uploaded-preview">
+                <img :src="uploadedImage" alt="预览">
+                <button class="clear" @click.stop="clearImage">✕</button>
+              </div>
+            </div>
+            <input type="file" ref="fileInput" accept="image/*" @change="onFileSelect" style="display:none">
+
+            <!-- Scene Selector -->
+            <div class="form-label" style="margin-bottom:8px"><span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:3px"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>
+              检测场景
+            </span><span class="val" style="font-weight:400;font-size:.7rem">{{ activeScene?.name }}</span></div>
+            <div class="scene-grid">
+              <div class="scene-card" v-for="sc in scenes" :key="sc.id"
+                   :class="{ active: activeScene?.id === sc.id }"
+                   @click="selectScene(sc)">
+                <div class="sc-icon" v-html="sc.icon"></div>
+                <div class="sc-info">
+                  <div class="sc-name">{{ sc.name }}</div>
+                  <div class="sc-hint">{{ sc.desc }}</div>
+                </div>
+                <div class="sc-check">✓</div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <div class="form-label"><span>检测模型</span><span class="val" style="font-weight:400;font-size:.72rem">{{ isTrafficScene ? '可选择' : '场景固定模型' }}</span></div>
+              <div class="model-choice-grid" v-if="isTrafficScene">
+                <div class="model-choice" v-for="m in trafficModels" :key="m.id"
+                     :class="{ active: selectedTrafficModelId === m.id }"
+                     @click="selectTrafficModel(m)">
+                  <div class="model-title">{{ m.name }}</div>
+                  <div class="model-desc">{{ m.desc }}</div>
+                  <div class="model-meta">
+                    <span>{{ m.class_count }} 类</span>
+                    <span>img {{ m.imgsz }}</span>
+                    <span>mAP50 {{ (m.mAP50 * 100).toFixed(1) }}%</span>
+                  </div>
+                  <div class="model-check">✓</div>
+                </div>
+              </div>
+              <div class="model-pill" v-else>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.91 16.43A9 9 0 1112 3a8.95 8.95 0 012.91.51M12 8v4l3 3"/></svg>
+                <span>{{ activeModelName }}</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <div class="form-label"><span>置信度阈值</span><span class="val">{{ conf }}</span></div>
+              <input type="range" v-model.number="conf" min="0.05" max="0.95" step="0.05">
+            </div>
+
+            <div class="form-group">
+              <div class="form-label"><span>IoU 阈值</span><span class="val">{{ iou }}</span></div>
+              <input type="range" v-model.number="iou" min="0.1" max="0.9" step="0.05">
+            </div>
+
+            <button class="btn-primary" :disabled="!uploadedImage || detecting" @click="runDetection">
+              <span v-if="detecting">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline-block;vertical-align:-4px;animation:spin .8s linear infinite"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                检测中...
+              </span>
+              <span v-else>{{ result ? '应用并重新检测' : '开始检测' }}</span>
+            </button>
+          </div>
+        </template>
+      </div>
+
+      <!-- Right: Result Panel -->
+      <div class="card result-card" :class="{ 'has-result': result }">
+        <div class="card-header"><div class="dot"></div><span class="card-title">检测结果</span></div>
+
+        <template v-if="!result && !detecting">
+          <div class="result-empty">
+            <div class="empty-icon"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#3b5cc9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+            <p>上传图片并点击「开始检测」查看结果</p>
+          </div>
+        </template>
+
+        <div v-if="detecting" class="loading-overlay"><div class="spinner"></div><p class="loading-text">模型推理中...</p></div>
+
+        <template v-if="result">
+          <div class="result-compact">
+          <!-- ── 1. 概览统计卡片 ── -->
+          <div class="stat-row">
+            <div class="stat-card">
+              <div class="stat-value">{{ result.total }}</div>
+              <div class="stat-label">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                检测目标
+              </div>
+            </div>
+            <div class="stat-card accent">
+              <div class="stat-value">{{ result.infer_time_ms }}<small style="font-size:.7rem">ms</small></div>
+              <div class="stat-label">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                推理时间
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value">{{ Object.keys(result.class_count).length }}</div>
+              <div class="stat-label">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px"><path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                检测类别
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value">{{ result.image_size.width }}×{{ result.image_size.height }}</div>
+              <div class="stat-label">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                图片尺寸
+              </div>
+            </div>
+          </div>
+
+          <!-- ── 2. 类别标签 + 置信度概览 ── -->
+          <div class="tags-row" v-if="Object.keys(result.class_count).length">
+            <span class="tag" v-for="(cnt, cls) in sortedClassCount" :key="cls"
+                  :style="{background: clsColor(cls)+'18', borderColor: clsColor(cls)+'40', color: clsColor(cls)}">
+              {{ cls }} <strong>×{{ cnt }}</strong>
+            </span>
+          </div>
+
+          <div class="result-main">
+            <div class="result-visual">
+          <!-- ── 3. 图片查看：原始/检测结果 切换 ── -->
+          <div class="view-toggle" style="display:flex;gap:8px;margin-bottom:12px">
+            <button class="view-btn" :class="{active:detViewMode==='result'}" @click="detViewMode='result'">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><circle cx="15.5" cy="8.5" r="1.5"/><circle cx="12" cy="15" r="2"/></svg>
+              检测结果
+            </button>
+            <button class="view-btn" :class="{active:detViewMode==='original'}" @click="detViewMode='original'">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              原始图片
+            </button>
+            <button class="view-btn" :class="{active:detViewMode==='compare'}" @click="detViewMode='compare'">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><rect x="2" y="2" width="9" height="20" rx="2"/><rect x="13" y="2" width="9" height="20" rx="2"/></svg>
+              上下对比
+            </button>
+          </div>
+
+          <div v-if="detViewMode==='compare'" class="compare-grid">
+            <div style="text-align:center">
+              <p style="font-size:.78rem;font-weight:600;margin-bottom:6px;color:var(--text-secondary)">原始图片</p>
+              <div class="result-img-wrap" :style="imageStyle"><img :src="uploadedImage" alt="原始图片"></div>
+            </div>
+            <div style="text-align:center">
+              <p style="font-size:.78rem;font-weight:600;margin-bottom:6px;color:var(--text-secondary)">检测结果</p>
+              <div class="result-img-wrap" :style="imageStyle"><img :src="resultImage" alt="检测结果"></div>
+            </div>
+          </div>
+          <div v-else class="result-img-wrap" :style="imageStyle">
+            <img :src="detViewMode==='original' ? uploadedImage : resultImage" :alt="detViewMode==='original' ? '原始图片' : '检测结果'">
+          </div>
+            </div>
+
+            <div class="result-side">
+          <!-- ── 4. 类别分布 + 置信度分布 双图 ── -->
+          <div class="chart-row" v-if="result.detections.length" style="margin-top:16px">
+            <div class="chart-wrap" style="padding:12px">
+              <p style="font-weight:700;font-size:.8rem;margin-bottom:8px;color:var(--text-primary)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><path d="M21.21 15.89A10 10 0 118 2.83M22 12A10 10 0 0012 2v10z"/></svg>
+                类别分布
+              </p>
+              <canvas id="chartCategory" style="max-height:150px"></canvas>
+            </div>
+            <div class="chart-wrap" style="padding:12px">
+              <p style="font-weight:700;font-size:.8rem;margin-bottom:8px;color:var(--text-primary)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                置信度分布
+              </p>
+              <canvas id="chartConfidence" style="max-height:150px"></canvas>
+            </div>
+          </div>
+
+          <!-- ── 5. 检测清单表格 ── -->
+          <div class="result-table-block" style="margin-top:10px" v-if="result.detections.length">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+              <span style="font-weight:700;font-size:.78rem">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:3px"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                检测清单
+              </span>
+              <span style="font-size:.7rem;color:var(--text-muted)">共 {{ result.detections.length }} 个目标</span>
+            </div>
+            <div class="detect-scroll">
+            <table class="detect-table">
+              <thead><tr><th>#</th><th>目标类别</th><th>置信度</th><th>边界框 (x1,y1,x2,y2)</th></tr></thead>
+              <tbody>
+                <tr v-for="(d, i) in sortedDetections" :key="i">
+                  <td>{{ i + 1 }}</td>
+                  <td>
+                    <span class="cls-dot" :style="{background: clsColor(d.class)}"></span>
+                    <strong>{{ d.class }}</strong>
+                  </td>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:6px">
+                      <span style="font-weight:600;font-size:.82rem">{{ (d.confidence * 100).toFixed(1) }}%</span>
+                      <span class="conf-bar" style="flex:1"><span class="conf-fill" :style="{width: (d.confidence*100)+'%', background: confGradient(d.confidence)}"></span></span>
+                    </div>
+                  </td>
+                  <td style="font-family:'SF Mono','Fira Code',monospace;font-size:.74rem;color:var(--text-muted)">
+                    ({{ d.x1 }}, {{ d.y1 }}, {{ d.x2 }}, {{ d.y2 }})
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            </div>
+          </div>
+            </div>
+          </div>
+
+          <!-- ── 6. 操作栏 ── -->
+          <div class="action-bar" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
+            <button class="btn-secondary" @click="downloadResult">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              下载结果图片
+            </button>
+            <button class="btn-secondary" @click="copyReport">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+              复制检测报告
+            </button>
+            <button class="btn-secondary" @click="exportDetectionsCSV">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              导出 CSV
+            </button>
+          </div>
+
+          <!-- 复制成功提示 -->
+          <div v-if="copySuccess" style="margin-top:8px;padding:6px 12px;background:#f6ffed;border:1px solid #b7eb8f;border-radius:6px;font-size:.78rem;color:var(--success)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px"><polyline points="20 6 9 17 4 12"/></svg>
+            报告已复制到剪贴板，可直接粘贴到课程报告中
+          </div>
+          </div>
+        </template>
+
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════ -->
+    <!-- Tab 2: 模型评估与可视化 -->
+    <!-- ════════════════════════════════════════════ -->
+    <div class="eval-grid" v-if="activeTab==='evaluate'">
+      <!-- Config -->
+      <div class="card eval-config-card">
+        <div class="card-header"><div class="dot"></div><span class="card-title">评估配置</span></div>
+
+        <div class="form-label" style="margin-bottom:8px"><span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:3px"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>
+          评估场景
+        </span><span class="val" style="font-weight:400;font-size:.7rem">{{ activeScene?.name }}</span></div>
+        <div class="scene-grid">
+          <div class="scene-card" v-for="sc in scenes" :key="'eval-'+sc.id"
+               :class="{ active: activeScene?.id === sc.id }"
+               @click="selectScene(sc)">
+            <div class="sc-icon" v-html="sc.icon"></div>
+            <div class="sc-info">
+              <div class="sc-name">{{ sc.name }}</div>
+              <div class="sc-hint">{{ sc.desc }}</div>
+            </div>
+            <div class="sc-check">✓</div>
+          </div>
+        </div>
+
+        <div class="form-group" v-if="isTrafficScene">
+          <div class="form-label"><span>评估模型</span><span class="val" style="font-weight:400;font-size:.72rem">交通标志可选</span></div>
+          <div class="model-choice-grid">
+            <div class="model-choice" v-for="m in trafficModels" :key="'eval-model-'+m.id"
+                 :class="{ active: selectedTrafficModelId === m.id }"
+                 @click="selectTrafficModel(m)">
+              <div class="model-title">{{ m.name }}</div>
+              <div class="model-desc">{{ m.desc }}</div>
+              <div class="model-meta">
+                <span>{{ m.class_count }} 类</span>
+                <span>img {{ m.imgsz }}</span>
+                <span>mAP50 {{ (m.mAP50 * 100).toFixed(1) }}%</span>
+              </div>
+              <div class="model-check">✓</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 新增：TT100K 最终模型可直接加载实践/zzy中已有离线评估结果。 -->
+        <div class="tt100k-preset-box" v-if="isTT100KFinalEvalSelected">
+          <div class="tt100k-preset-title">YOLO11s-960 TT100K 已有评估结果</div>
+          <div class="tt100k-preset-actions">
+            <!-- 新增：此处只加载实践/zzy中的已有离线评估结果，不再要求选择测试图片和标注文件。 -->
+            <button class="btn-primary" @click="loadTT100KFinalEval" :disabled="tt100kPresetLoading">
+              {{ tt100kPresetLoading ? '加载中...' : '加载已有评估结果' }}
+            </button>
+          </div>
+          <div class="tt100k-preset-path">评估结果：/home/lemon/实践/zzy/output/tt100k_semantic_longtail_aug_yolo11s960/</div>
+        </div>
+
+        <!-- 新增：TT100K 最终模型使用固定离线评估结果时，隐藏测试图片和标注文件上传入口。 -->
+        <template v-if="!isTT100KFinalEvalSelected">
+          <!-- Upload Test Images -->
+          <div class="upload-zone small"
+               :class="{ drag: evalDrag }"
+               @click="$refs.evalImages.click()"
+               @dragover.prevent="evalDrag=true"
+               @dragleave="evalDrag=false"
+               @drop.prevent="onEvalDrop">
+            <template v-if="!evalImageFiles.length">
+              <div class="upload-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3b5cc9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+                </svg>
+              </div>
+              <p>上传测试图片（可多选）</p>
+              <p class="hint">支持 JPG / PNG，多张图片可获得更可靠的评估</p>
+            </template>
+            <template v-else>
+              <p style="font-weight:600">{{ evalImageFiles.length }} 张测试图片已选择</p>
+              <div class="thumb-grid">
+                <div class="thumb-item" v-for="(f, i) in evalImageFiles.slice(0, 8)" :key="i">
+                  <img :src="evalThumbs[i]" alt="thumb">
+                </div>
+                <div class="thumb-count" v-if="evalImageFiles.length > 8">+{{ evalImageFiles.length - 8 }}</div>
+              </div>
+            </template>
+          </div>
+          <input type="file" ref="evalImages" accept="image/*" multiple @change="onEvalFilesSelect" style="display:none">
+
+          <button class="btn-secondary eval-clear-btn" @click="clearEvalImages" v-if="evalImageFiles.length">清除图片</button>
+
+          <!-- Upload Labels -->
+          <div class="upload-zone small"
+               @click="$refs.evalLabels.click()"
+               @dragover.prevent @drop.prevent="onLabelDrop">
+            <div class="upload-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3b5cc9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+              </svg>
+            </div>
+            <p>
+              <template v-if="evalLabelFiles.length">
+                <span style="font-weight:700">{{ evalLabelFiles.length }} 个标注文件</span>
+                <span v-if="evalImageFiles.length && evalLabelFiles.length !== evalImageFiles.length"
+                      style="color:var(--warning);font-weight:600;margin-left:4px">
+                  （与图片数 {{ evalImageFiles.length }} 不一致）
+                </span>
+                <span v-else-if="evalImageFiles.length && evalLabelFiles.length === evalImageFiles.length"
+                      style="color:var(--success);font-weight:600;margin-left:4px">
+                  ✓ 与图片数一致
+                </span>
+              </template>
+              <template v-else>上传标注文件（可选）</template>
+            </p>
+            <p class="hint">YOLO 格式 .txt，标注文件名需与图片名一致。如：IMG_001.jpg → IMG_001.txt</p>
+          </div>
+          <input type="file" ref="evalLabels" accept=".txt" multiple @change="onEvalLabelsSelect" style="display:none">
+        </template>
+
+        <div class="form-group">
+          <div class="form-label"><span>置信度阈值</span><span class="val">{{ evalConf }}</span></div>
+          <input type="range" v-model.number="evalConf" min="0.05" max="0.95" step="0.05">
+        </div>
+
+        <div class="form-group">
+          <div class="form-label"><span>IoU 阈值</span><span class="val">{{ evalIou }}</span></div>
+          <input type="range" v-model.number="evalIou" min="0.1" max="0.9" step="0.05">
+        </div>
+
+        <button class="btn-primary" :disabled="!evalImageFiles.length || evalRunning" @click="runEvaluation">
+          <span v-if="evalRunning">
+            <span class="spinner" style="width:16px;height:16px;border-width:2px;display:inline-block;vertical-align:-3px"></span>
+            评估中...（{{ evalProgress }}）
+          </span>
+          <span v-else>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            开始评估
+          </span>
+        </button>
+      </div>
+
+      <div class="eval-dashboard">
+        <div class="eval-topbar">
+          <div class="eval-title-block">
+            <div class="eval-title">评估结果总览</div>
+            <div class="eval-subtitle" v-if="evalResults">
+              {{ evalComparison.scene_name }} · {{ evalComparison.image_count }} 张图片
+              <template v-if="evalComparison.labels_provided">
+                · 标注 {{ evalComparison.labels_matched }}/{{ evalComparison.image_count }} 张
+              </template>
+              <template v-else>
+                · 未收到标注文件（需上传与图片同名的 .txt 标注）
+              </template>
+            </div>
+            <div class="eval-subtitle" v-else>{{ evalRunning ? evalProgress : '上传测试图片后点击开始评估' }}</div>
+          </div>
+          <div class="eval-actions" v-if="evalResults">
+            <button class="btn-secondary" @click="exportEvalCSV">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              CSV
+            </button>
+            <button class="btn-secondary" @click="exportEvalJSON">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+              JSON
+            </button>
+            <button class="btn-secondary" @click="printEvalReport">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 12H4a2 2 0 00-2 2v4a2 2 0 002 2h16a2 2 0 002-2v-4a2 2 0 00-2-2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              打印
+            </button>
+          </div>
+        </div>
+
+        <div class="eval-status-panel idle" v-if="!evalResults && !evalRunning">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3b5cc9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <div>
+            <strong>等待开始评估</strong>
+            <span>选择测试图片和可选标注文件后，点击左侧“开始评估”。</span>
+          </div>
+        </div>
+
+        <div class="eval-status-panel" v-if="evalRunning">
+          <div class="spinner"></div>
+          <div>
+            <strong>评估中</strong>
+            <span>{{ evalProgress }}</span>
+          </div>
+        </div>
+
+        <template v-if="evalResults">
+        <div class="eval-kpi-grid">
+          <div class="eval-kpi success">
+            <div class="label">mAP@0.5</div>
+            <div class="value">{{ evalSummary.map50 }}</div>
+            <div class="hint">{{ evalComparison.labels_provided ? '最佳模型指标' : '需上传标注' }}</div>
+          </div>
+          <div class="eval-kpi">
+            <div class="label">F1-score</div>
+            <div class="value">{{ evalSummary.f1 }}</div>
+            <div class="hint">{{ evalComparison.labels_provided ? '综合精度/召回' : '未计算' }}</div>
+          </div>
+          <div class="eval-kpi accent">
+            <div class="label">检测目标</div>
+            <div class="value">{{ evalSummary.totalDetections }}</div>
+            <div class="hint">全部图片合计</div>
+          </div>
+          <div class="eval-kpi warning">
+            <div class="label">平均耗时</div>
+            <div class="value">{{ evalSummary.avgTime }}ms</div>
+            <div class="hint">单张图片</div>
+          </div>
+          <div class="eval-kpi">
+            <div class="label">检测类别</div>
+            <div class="value">{{ evalSummary.classesDetected }}</div>
+            <div class="hint">本次出现类别</div>
+          </div>
+        </div>
+
+        <div class="eval-panel compact">
+          <div class="eval-section-head">
+            <!-- 新增：评估结果板块编号改为按当前可见内容动态生成，避免隐藏模块后出现跳号。 -->
+            <div class="section-title"><span class="idx">{{ evalSectionNo('metrics') }}</span> 模型量化指标</div>
+            <span class="eval-section-note">{{ evalComparison.models.length }} 个模型结果</span>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="metrics-table">
+              <thead>
+                <tr>
+                  <th>模型</th>
+                  <th>mAP@0.5</th>
+                  <th>Precision</th>
+                  <th>Recall</th>
+                  <th>F1-score</th>
+                  <th>检测数</th>
+                  <th>检测类别</th>
+                  <th>平均推理</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="m in evalComparison.models" :key="m.model_id" :class="{ best: m.model_id === bestModel }">
+                  <td><strong>{{ m.model_name }}</strong></td>
+                  <td :class="{'metric-highlight': m.mAP50 !== null && m.mAP50 === maxMap}">{{ m.mAP50 !== null ? (m.mAP50 * 100).toFixed(1) + '%' : '—' }}</td>
+                  <td :class="{'metric-highlight': m.precision !== null && m.precision === maxPrec}">{{ m.precision !== null ? (m.precision * 100).toFixed(1) + '%' : '—' }}</td>
+                  <td :class="{'metric-highlight': m.recall !== null && m.recall === maxRec}">{{ m.recall !== null ? (m.recall * 100).toFixed(1) + '%' : '—' }}</td>
+                  <td :class="{'metric-highlight': m.f1 !== null && m.f1 === maxF1}">{{ m.f1 !== null ? (m.f1 * 100).toFixed(1) + '%' : '—' }}</td>
+                  <td>{{ m.total_detections }}</td>
+                  <td>{{ m.classes_detected }}</td>
+                  <td>{{ m.avg_infer_time_ms }}ms</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-if="!evalComparison.labels_provided" class="eval-warning">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            未收到标注文件。请通过「上传标注文件」按钮选择与图片同名的 YOLO 格式 .txt 文件。后端日志可查看实际接收到的标注数量。
+          </div>
+          <div v-if="evalComparison.labels_provided && evalComparison.labels_matched < evalComparison.image_count" class="eval-warning">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            收到 {{ evalComparison.labels_received }} 个标注文件，但仅 {{ evalComparison.labels_matched }}/{{ evalComparison.image_count }} 张图片匹配到标注。请检查标注文件名与图片名是否一致（如 image001.jpg 对应 image001.txt）。
+          </div>
+          <div v-if="clsIdDiag && clsIdDiag.warning" class="eval-warning" style="background:#fff2f0;border-color:#ffa39e;color:#cf1322">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <span><strong>类别 ID 完全不匹配！</strong>标注 ID 范围 [{{ clsIdDiag.label_class_ids.slice(0,5).join(',') }}…] 与模型输出 ID 范围 [{{ clsIdDiag.pred_class_ids.slice(0,5).join(',') }}…] 无交集。标注文件与模型训练使用了不同的类别编号，请确认标注的 class_id 与模型一致。</span>
+          </div>
+        </div>
+
+        <div class="eval-chart-grid" :class="{ single: !showEvalModelCompareCharts && !hasPRCurves }">
+          <div class="eval-panel">
+            <div class="eval-section-head">
+              <div class="section-title"><span class="idx">{{ evalSectionNo('metricChart') }}</span> 指标图</div>
+              <span class="eval-section-note">{{ evalComparison.labels_provided ? '性能百分比' : '检测统计' }}</span>
+            </div>
+            <div class="chart-wrap"><canvas id="chartMetrics"></canvas></div>
+          </div>
+          <div class="eval-chart-stack">
+            <div class="eval-panel compact" v-if="showEvalModelCompareCharts">
+              <div class="eval-section-head">
+                <div class="section-title"><span class="idx">{{ evalSectionNo('time') }}</span> 推理时间</div>
+              </div>
+              <div class="chart-wrap"><canvas id="chartTime"></canvas></div>
+            </div>
+            <div class="eval-panel compact" v-if="showEvalModelCompareCharts">
+              <div class="eval-section-head">
+                <div class="section-title"><span class="idx">{{ evalSectionNo('detections') }}</span> 检测数量</div>
+              </div>
+              <div class="chart-wrap"><canvas id="chartDetections"></canvas></div>
+            </div>
+            <div class="eval-panel compact" v-if="hasPRCurves">
+              <div class="eval-section-head">
+                <div class="section-title"><span class="idx">{{ evalSectionNo('pr') }}</span> PR 曲线</div>
+              </div>
+              <div class="chart-wrap"><canvas id="chartPR"></canvas></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="eval-detail-grid">
+          <!-- 新增：展示 TT100K 最终模型固定离线评估报告、曲线图、测试可视化和阈值分析文件。 -->
+          <div class="eval-panel" v-if="offlineArtifacts">
+            <div class="eval-section-head">
+              <div class="section-title"><span class="idx">{{ evalSectionNo('artifacts') }}</span> 已有评估产物</div>
+              <span class="eval-section-note">{{ evalComparison.source }}</span>
+            </div>
+            <div class="artifact-grid">
+              <div class="artifact-block">
+                <strong>核心指标 / 报告</strong>
+                <a v-for="f in offlineArtifacts.core_metrics" :key="f.path" :href="artifactHref(f)" target="_blank">{{ f.name }}</a>
+              </div>
+              <div class="artifact-block">
+                <strong>训练/验证曲线图</strong>
+                <a v-for="f in offlineArtifacts.curve_images" :key="f.path" :href="artifactHref(f)" target="_blank">{{ f.name }}</a>
+              </div>
+              <div class="artifact-block">
+                <strong>测试评估可视化图</strong>
+                <a v-for="f in offlineArtifacts.matrix_images" :key="f.path" :href="artifactHref(f)" target="_blank">{{ f.name }}</a>
+              </div>
+              <div class="artifact-block">
+                <strong>阈值分析 / 预测记录</strong>
+                <a v-for="f in offlineArtifacts.threshold_files" :key="f.path" :href="artifactHref(f)" target="_blank">{{ f.name }}</a>
+              </div>
+            </div>
+            <div class="eval-section-note" style="margin-top:8px">
+              测试图片/标注来自离线评估数据集记录；浏览器不能自动填充本地文件选择框，可用左侧按钮手动选择对应文件后重新评估。
+            </div>
+          </div>
+
+          <div class="eval-panel" v-if="hasConfusionMatrices">
+            <div class="eval-section-head">
+              <div class="section-title"><span class="idx">{{ evalSectionNo('confusion') }}</span> 混淆矩阵</div>
+              <span class="eval-section-note">行=真实类别，列=预测类别</span>
+            </div>
+            <div v-for="mr in evalModelResults" :key="'cm-'+mr.model_id" style="margin-bottom:12px">
+              <div class="eval-model-title"><span>{{ mr.model_name }}</span></div>
+              <div class="confusion-matrix" v-if="mr.metrics && Object.keys(mr.metrics.confusion_matrix || {}).length">
+                <table>
+                  <thead>
+                    <tr><th>GT ╲ Pred</th><th v-for="cls in cmClasses(mr)" :key="cls">{{ cls }}</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="gtCls in cmClasses(mr)" :key="'gt-'+gtCls">
+                      <th>{{ gtCls }}</th>
+                      <td v-for="predCls in cmClasses(mr)" :key="'p-'+predCls"
+                          :class="{ diag: gtCls === predCls && (mr.metrics.confusion_matrix[gtCls]||{})[predCls],
+                                    'has-val': gtCls !== predCls && (mr.metrics.confusion_matrix[gtCls]||{})[predCls] }">
+                        {{ (mr.metrics.confusion_matrix[gtCls]||{})[predCls] || 0 }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="eval-panel" v-if="hasPerClassMetrics">
+            <div class="eval-section-head">
+              <div class="section-title"><span class="idx">{{ evalSectionNo('perClass') }}</span> 每类别指标</div>
+              <span class="eval-section-note">滚动查看更多类别</span>
+            </div>
+            <div v-for="mr in evalModelResults" :key="'pc-'+mr.model_id" style="margin-bottom:12px">
+              <div class="eval-model-title"><span>{{ mr.model_name }}</span></div>
+              <div class="eval-table-scroll" v-if="mr.metrics && mr.metrics.per_class && mr.metrics.per_class.length">
+                <table class="detect-table">
+                  <thead><tr><th>类别</th><th>TP</th><th>FP</th><th>FN</th><th>Precision</th><th>Recall</th><th>F1</th><th>AP@0.5</th></tr></thead>
+                  <tbody>
+                    <tr v-for="pc in mr.metrics.per_class" :key="pc.cls_id">
+                      <td><strong>{{ classNames[pc.cls_id] || ('class_'+pc.cls_id) }}</strong></td>
+                      <td>{{ pc.tp }}</td><td>{{ pc.fp }}</td><td>{{ pc.fn }}</td>
+                      <td>{{ (pc.precision*100).toFixed(1) }}%</td>
+                      <td>{{ (pc.recall*100).toFixed(1) }}%</td>
+                      <td>{{ (pc.f1*100).toFixed(1) }}%</td>
+                      <td>{{ pc.ap50 }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="eval-panel">
+            <div class="eval-section-head">
+              <div class="section-title"><span class="idx">{{ evalSectionNo('visuals') }}</span> 可视化结果</div>
+              <div class="eval-visual-tools">
+                <span class="eval-section-note">随机展示 {{ EVAL_VISUAL_LIMIT }} 张</span>
+                <!-- 新增：随机换一批只重新生成少量可视化图片，不重新评估全部图片。 -->
+                <button class="btn-secondary eval-mini-btn" @click="refreshEvalVisualSamples" :disabled="evalVisualRefreshing || !evalImageFiles.length">
+                  {{ evalVisualRefreshing ? '更换中...' : '随机换一批' }}
+                </button>
+              </div>
+            </div>
+            <!-- 新增：页面内大图预览区域，不再使用全屏弹窗，避免遮罩层卡住页面。 -->
+            <div class="eval-preview-inline" v-if="evalPreviewOpen && evalPreviewCurrent.result_image"
+                 tabindex="0"
+                 @wheel.prevent="onEvalPreviewWheel"
+                 @keydown.esc.prevent="closeEvalPreview"
+                 @keydown.left.prevent="stepEvalPreview(-1)"
+                 @keydown.right.prevent="stepEvalPreview(1)">
+              <div class="eval-preview-dialog">
+                <button class="eval-preview-close" @click="closeEvalPreview" title="关闭预览" aria-label="关闭预览">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  关闭
+                </button>
+                <button class="eval-preview-nav prev" @click="stepEvalPreview(-1)" :disabled="evalPreviewImages.length <= 1" title="上一张" aria-label="上一张">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <button class="eval-preview-nav next" @click="stepEvalPreview(1)" :disabled="evalPreviewImages.length <= 1" title="下一张" aria-label="下一张">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+                <div class="eval-preview-image-wrap">
+                  <img class="eval-preview-image" :src="evalPreviewCurrent.result_image" :alt="evalPreviewCurrent.filename">
+                </div>
+                <div class="eval-preview-meta">
+                  <div>
+                    <strong>{{ evalPreviewCurrent.filename }}</strong>
+                    <span>{{ evalPreviewCurrent.model_name }} · {{ evalPreviewCurrent.detection_count }} 目标 / {{ evalPreviewCurrent.infer_time_ms }}ms</span>
+                  </div>
+                  <div class="eval-preview-count">{{ evalPreviewIndex + 1 }} / {{ evalPreviewImages.length }}</div>
+                </div>
+                <div class="eval-preview-hint">鼠标滚轮切换前后图，也可使用键盘 ← / →</div>
+              </div>
+            </div>
+            <div v-for="mr in evalModelResults" :key="'vis-'+mr.model_id" style="margin-bottom:12px">
+              <div class="eval-model-title">
+                <span>{{ mr.model_name }}</span>
+                <span class="eval-section-note">{{ mr.per_image.length }} 张图片</span>
+              </div>
+              <div class="eval-gallery">
+                <!-- 新增：点击可视化缩略图打开大图预览，预览层内可用滚轮切换前后图。 -->
+                <div class="gallery-card" v-for="(pi, idx) in visualizedEvalImages(mr)" :key="idx"
+                     role="button" tabindex="0"
+                     @click="openEvalPreview(mr, idx)"
+                     @keydown.enter.prevent="openEvalPreview(mr, idx)"
+                     @keydown.space.prevent="openEvalPreview(mr, idx)">
+                  <img :src="pi.result_image" :alt="pi.filename">
+                  <div class="gallery-info">
+                    <span>{{ pi.filename }}</span>
+                    <span v-if="pi.offline_artifact">{{ pi.detection_count }}</span>
+                    <span v-else>{{ pi.detection_count }} 目标 / {{ pi.infer_time_ms }}ms</span>
+                  </div>
+                </div>
+              </div>
+              <div v-if="mr.per_image.length > visualizedEvalImages(mr).length" class="eval-section-note" style="margin-top:6px">
+                已完成 {{ mr.per_image.length }} 张图片评估，为保持页面流畅随机展示 {{ visualizedEvalImages(mr).length }} 张可视化结果。
+              </div>
+            </div>
+          </div>
+        </div>
+        </template>
+      </div>
+    </div>
+  </div>
+
+  </div>
+
+  <footer class="footer" v-show="!(activeTab==='detect' && result)">YOLO 多场景目标检测系统 · invicible 驱动 · 深度学习应用实践课程 · 2026</footer>
+</div>
+
+<script>
+const { createApp, ref, shallowRef, computed, onMounted, onBeforeUnmount, nextTick, watch } = Vue
+
+createApp({
+  setup() {
+    // ── Common State ──
+    const activeTab = ref('detect')
+
+    // ── Tab 1: 单图检测 ──
+    const conf = ref(0.25)
+    const iou = ref(0.45)
+    const uploadedImage = ref(null)
+    const uploadFile = ref(null)
+    const isDragging = ref(false)
+    const detecting = ref(false)
+    const result = ref(null)
+    const resultImage = ref(null)
+    const imageRatio = ref(16 / 9)
+    const detViewMode = ref('result')
+    const copySuccess = ref(false)
+    const showConfigDetails = ref(false)
+
+    // Scene definitions with SVG icons
+    const ICONS = {
+      safety: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>',
+      mask: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>',
+      traffic: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>',
+    }
+    const trafficModels = [
+      {
+        id: 'traffic_sign_3class',
+        name: 'MSA-YOLO11s (invicible)',
+        desc: 'traffic_sign.pt · prohibitory / danger / mandatory',
+        class_count: 3,
+        imgsz: 768,
+        mAP50: 0.9937,
+        conf: 0.25,
+        classes: ['prohibitory', 'danger', 'mandatory'],
+      },
+      {
+        id: 'traffic_sign_tt100k',
+        name: 'YOLO11s-960 TT100K 长尾增强最终模型',
+        desc: 'TT100K 201 类中国交通标志细粒度检测',
+        class_count: 201,
+        imgsz: 960,
+        mAP50: 0.7682,
+        conf: 0.40,
+        classes: [],
+      },
+    ]
+    const scenes = [
+      { id: 'helmet', icon: ICONS.safety, name: '安全帽检测', desc: 'head + helmet 2类 | mAP50 0.976', model_name: 'MSA-YOLO11n (invicible)', modelTag: 'invicible 固定', conf: 0.25, classes: ['head', 'helmet'] },
+      { id: 'mask', icon: ICONS.mask, name: '口罩检测', desc: 'with/without mask 2类 | mAP50 0.986', model_name: 'MSA-YOLO11n (invicible)', modelTag: 'invicible 固定', conf: 0.25, classes: ['without_mask', 'with_mask'] },
+      { id: 'traffic_sign', icon: ICONS.traffic, name: '交通标志检测', desc: '3类 / TT100K 201类可选', model_name: trafficModels[0].name, modelTag: '交通标志可选', conf: trafficModels[0].conf, classes: trafficModels[0].classes },
+    ]
+    const activeScene = ref(scenes[0])
+    const selectedTrafficModelId = ref('traffic_sign_3class')
+    const activeTrafficModel = computed(() => (
+      trafficModels.find(m => m.id === selectedTrafficModelId.value) || trafficModels[0]
+    ))
+    const isTrafficScene = computed(() => activeScene.value?.id === 'traffic_sign')
+    const activeModelName = computed(() => (
+      isTrafficScene.value ? activeTrafficModel.value.name : (activeScene.value?.model_name || 'MSA-YOLO11')
+    ))
+    const activeClasses = computed(() => (
+      isTrafficScene.value ? activeTrafficModel.value.classes : (activeScene.value?.classes || [])
+    ))
+
+    function selectScene(sc) {
+      activeScene.value = sc
+      const nextConf = sc.id === 'traffic_sign' ? activeTrafficModel.value.conf : sc.conf
+      conf.value = nextConf
+      evalConf.value = nextConf
+      if (result.value) showConfigDetails.value = true
+    }
+
+    function selectTrafficModel(model) {
+      selectedTrafficModelId.value = model.id
+      conf.value = model.conf
+      evalConf.value = model.conf
+      if (result.value) showConfigDetails.value = true
+    }
+
+    // Chart instances for detection tab
+    let chartCat = null, chartConf = null
+
+    // ── Tab 2: 模型评估 ──
+    const evalImageFiles = shallowRef([])
+    const evalThumbs = shallowRef([])
+    const evalLabelFiles = shallowRef([])
+    const evalDrag = ref(false)
+    const evalConf = ref(0.25)
+    const evalIou = ref(0.45)
+    const evalRunning = ref(false)
+    const evalProgress = ref('')
+    const evalResults = shallowRef(null)
+    const evalComparison = shallowRef({ models: [], labels_provided: false })
+    const evalModelResults = shallowRef([])
+    const evalVisualRefreshing = ref(false)
+    const tt100kPresetLoading = ref(false)
+    const EVAL_THUMB_LIMIT = 12
+    const EVAL_VISUAL_LIMIT = 8
+    // 新增：评估可视化大图预览状态，用于点击缩略图后放大显示并滚轮切换。
+    const evalPreviewOpen = ref(false)
+    const evalPreviewImages = shallowRef([])
+    const evalPreviewIndex = ref(0)
+    const evalPreviewWheelLocked = ref(false)
+    const evalPreviewCurrent = computed(() => evalPreviewImages.value[evalPreviewIndex.value] || {})
+
+    // Chart instances
+    let chartMetrics = null, chartTime = null, chartDetections = null, chartPR = null
+
+
+    // 新增：预览弹窗全局键盘兜底，避免焦点丢失后 Esc/左右键无法操作。
+    function onEvalPreviewKeydown(e) {
+      if (!evalPreviewOpen.value) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closeEvalPreview()
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        stepEvalPreview(-1)
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        stepEvalPreview(1)
+      }
+    }
+
+    onMounted(async () => {
+      // invicible 场景已在本地定义，无需从 API 加载模型列表
+      window.addEventListener('keydown', onEvalPreviewKeydown)
+    })
+    onBeforeUnmount(() => {
+      window.removeEventListener('keydown', onEvalPreviewKeydown)
+    })
+
+    // ── Tab 1 Methods ──
+    function onFileSelect(e) { const f = e.target.files[0]; if (f) readFile(f) }
+    function onDrop(e) { isDragging.value = false; const f = e.dataTransfer.files[0]; if (f) readFile(f) }
+    function readFile(file) {
+      if (!file.type.startsWith('image/')) return
+      uploadFile.value = file
+      const r = new FileReader()
+      r.onload = e => {
+        uploadedImage.value = e.target.result
+        const img = new Image()
+        img.onload = () => {
+          if (img.naturalWidth && img.naturalHeight) {
+            imageRatio.value = img.naturalWidth / img.naturalHeight
+          }
+        }
+        img.src = e.target.result
+      }
+      r.readAsDataURL(file)
+    }
+    function clearImage() {
+      uploadedImage.value = null; uploadFile.value = null
+      result.value = null; resultImage.value = null
+      imageRatio.value = 16 / 9
+      showConfigDetails.value = false
+    }
+
+    async function runDetection() {
+      if (!uploadFile.value) return
+      detecting.value = true; result.value = null
+
+      try {
+        const form = new FormData()
+        form.append('file', uploadFile.value)
+        form.append('scene_id', activeScene.value.id)
+        if (isTrafficScene.value) form.append('model_id', selectedTrafficModelId.value)
+        form.append('conf', conf.value)
+        form.append('iou', iou.value)
+        const res = await fetch('/api/detect', { method: 'POST', body: form })
+        const data = await res.json()
+        if (data.error) { alert(data.error); return }
+        result.value = data
+        resultImage.value = data.result_image || ''
+        showConfigDetails.value = false
+        if (data.image_size?.width && data.image_size?.height) {
+          imageRatio.value = data.image_size.width / data.image_size.height
+        }
+      } catch (e) {
+        alert('检测失败: ' + e.message)
+      } finally {
+        detecting.value = false
+      }
+    }
+
+    function downloadResult() {
+      if (!resultImage.value) return
+      const a = document.createElement('a')
+      a.href = resultImage.value
+      a.download = 'detection_' + activeScene.value.id + '_' + Date.now() + '.jpg'
+      a.click()
+    }
+
+    // ── Detection helpers ──
+    const sortedDetections = computed(() => {
+      if (!result.value?.detections) return []
+      return [...result.value.detections].sort((a, b) => b.confidence - a.confidence)
+    })
+    const sortedClassCount = computed(() => {
+      if (!result.value?.class_count) return {}
+      return Object.fromEntries(
+        Object.entries(result.value.class_count).sort((a, b) => b[1] - a[1])
+      )
+    })
+    const imageStyle = computed(() => ({ '--img-ratio': imageRatio.value }))
+
+    // Colormap for consistent class colors
+    const CLASS_COLORS = [
+      '#3b5cc9','#52c41a','#faad14','#ff4d4f','#722ed1','#13c2c2','#eb2f96','#fa8c16',
+      '#2f54eb','#a0d911','#fadb14','#f5222d','#531dab','#08979c','#c41d7f','#d46b08',
+      '#1d39c4','#389e0d','#d4b106','#cf1322','#391085','#006d75','#9e1068','#ad4e00',
+    ]
+    const _clsColorMap = {}
+    let _colorIdx = 0
+    function clsColor(clsName) {
+      if (!_clsColorMap[clsName]) {
+        _clsColorMap[clsName] = CLASS_COLORS[_colorIdx % CLASS_COLORS.length]
+        _colorIdx++
+      }
+      return _clsColorMap[clsName]
+    }
+    function confGradient(v) {
+      if (v >= 0.8) return 'linear-gradient(90deg, #52c41a, #73d13d)'
+      if (v >= 0.5) return 'linear-gradient(90deg, #faad14, #ffc53d)'
+      return 'linear-gradient(90deg, #ff4d4f, #ff7875)'
+    }
+
+    // Render detection charts
+    function renderDetCharts() {
+      if (!result.value?.detections?.length) return
+
+      // Destroy old charts
+      if (chartCat) { chartCat.destroy(); chartCat = null }
+      if (chartConf) { chartConf.destroy(); chartConf = null }
+
+      nextTick(() => {
+        // Category distribution - doughnut
+        const elCat = document.getElementById('chartCategory')
+        if (elCat) {
+          const counts = result.value.class_count
+          const labels = Object.keys(counts)
+          const data = Object.values(counts)
+          const colors = labels.map(c => clsColor(c))
+          chartCat = new Chart(elCat, {
+            type: 'doughnut',
+            data: {
+              labels,
+              datasets: [{ data, backgroundColor: colors, borderWidth: 2, borderColor: '#fff' }]
+            },
+            options: {
+              responsive: true, maintainAspectRatio: false,
+              plugins: {
+                legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 }, padding: 10 } }
+              }
+            }
+          })
+        }
+
+        // Confidence distribution - bar
+        const elConf = document.getElementById('chartConfidence')
+        if (elConf) {
+          const dets = result.value.detections
+          const bins = [0, 0.3, 0.5, 0.7, 0.85, 1.0]
+          const binLabels = ['0-30%', '30-50%', '50-70%', '70-85%', '85-100%']
+          const binCounts = Array(binLabels.length).fill(0)
+          for (const d of dets) {
+            for (let i = 1; i < bins.length; i++) {
+              if (d.confidence <= bins[i]) { binCounts[i - 1]++; break }
+            }
+          }
+          chartConf = new Chart(elConf, {
+            type: 'bar',
+            data: {
+              labels: binLabels,
+              datasets: [{
+                label: '目标数量', data: binCounts,
+                backgroundColor: ['#ffccc7','#ffd591','#ffe58f','#b7eb8f','#52c41a'],
+                borderRadius: 4,
+              }]
+            },
+            options: {
+              responsive: true, maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+            }
+          })
+        }
+      })
+    }
+
+    // Copy report text to clipboard
+    async function copyReport() {
+      if (!result.value) return
+      const modelName = result.value.model_name || activeModelName.value || activeScene.value.name
+      const lines = [
+        '═══════════════════════════════',
+        '  YOLO 目标检测报告',
+        '═══════════════════════════════',
+        '',
+        `模型：${modelName}`,
+        `推理时间：${result.value.infer_time_ms} ms`,
+        `图片尺寸：${result.value.image_size.width} × ${result.value.image_size.height} px`,
+        `检测目标总数：${result.value.total}`,
+        `检测类别数：${Object.keys(result.value.class_count).length}`,
+        '',
+        '── 类别分布 ──',
+      ]
+      for (const [cls, cnt] of Object.entries(sortedClassCount.value)) {
+        lines.push(`  ${cls}: ${cnt} 个`)
+      }
+      if (result.value.detections?.length) {
+        lines.push('')
+        lines.push('── 检测明细 ──')
+        lines.push('序号 | 类别 | 置信度 | 边界框')
+        lines.push('─'.repeat(45))
+        sortedDetections.value.forEach((d, i) => {
+          lines.push(`${i + 1} | ${d.class} | ${(d.confidence * 100).toFixed(1)}% | (${d.x1},${d.y1},${d.x2},${d.y2})`)
+        })
+      }
+      lines.push('')
+      lines.push('═══════════════════════════════')
+
+      try {
+        await navigator.clipboard.writeText(lines.join('\n'))
+        copySuccess.value = true
+        setTimeout(() => copySuccess.value = false, 3000)
+      } catch {
+        // Fallback
+        const ta = document.createElement('textarea')
+        ta.value = lines.join('\n')
+        document.body.appendChild(ta)
+        ta.select(); document.execCommand('copy'); document.body.removeChild(ta)
+        copySuccess.value = true
+        setTimeout(() => copySuccess.value = false, 3000)
+      }
+    }
+
+    // Export detections to CSV
+    function exportDetectionsCSV() {
+      if (!result.value?.detections?.length) return
+      let csv = '序号,类别,置信度,x1,y1,x2,y2,推理时间(ms)\n'
+      result.value.detections.forEach((d, i) => {
+        csv += `${i + 1},${d.class},${(d.confidence * 100).toFixed(1)}%,${d.x1},${d.y1},${d.x2},${d.y2},${result.value.infer_time_ms}\n`
+      })
+      const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = 'detections_' + activeScene.value.id + '_' + new Date().toISOString().slice(0, 10) + '.csv'
+      a.click()
+    }
+
+    // Watch for result changes to render charts
+    watch(result, (val) => {
+      if (val) {
+        // Reset color map for consistent colors
+        Object.keys(_clsColorMap).forEach(k => delete _clsColorMap[k])
+        _colorIdx = 0
+        nextTick(() => renderDetCharts())
+      }
+    })
+
+    // ── Tab 2 Methods ──
+    function onEvalFilesSelect(e) {
+      const files = Array.from(e.target.files)
+      addEvalImages(files)
+    }
+    function onEvalDrop(e) {
+      evalDrag.value = false
+      const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'))
+      addEvalImages(files)
+    }
+    function addEvalImages(files) {
+      const existing = new Set(evalImageFiles.value.map(f => `${f.name}:${f.size}:${f.lastModified}`))
+      const accepted = []
+      for (const f of files) {
+        if (!f.type.startsWith('image/')) continue
+        const key = `${f.name}:${f.size}:${f.lastModified}`
+        if (!existing.has(key)) {
+          accepted.push(f)
+          existing.add(key)
+        }
+      }
+      if (!accepted.length) return
+
+      const thumbRoom = Math.max(0, EVAL_THUMB_LIMIT - evalThumbs.value.length)
+      const thumbFiles = accepted.slice(0, thumbRoom)
+      evalImageFiles.value = evalImageFiles.value.concat(accepted)
+
+      for (const f of thumbFiles) {
+        const reader = new FileReader()
+        reader.onload = e => { evalThumbs.value = evalThumbs.value.concat([e.target.result]) }
+        reader.readAsDataURL(f)
+      }
+    }
+    function clearEvalImages() {
+      evalImageFiles.value = []; evalThumbs.value = []
+    }
+    function onEvalLabelsSelect(e) {
+      evalLabelFiles.value = Array.from(e.target.files).filter(f => f.name.endsWith('.txt'))
+    }
+    function onLabelDrop(e) {
+      const files = Array.from(e.dataTransfer.files).filter(f => f.name.endsWith('.txt'))
+      const existing = new Set(evalLabelFiles.value.map(f => f.name))
+      const accepted = []
+      for (const f of files) {
+        if (!existing.has(f.name)) {
+          accepted.push(f)
+          existing.add(f.name)
+        }
+      }
+      if (accepted.length) evalLabelFiles.value = evalLabelFiles.value.concat(accepted)
+    }
+
+    async function runEvaluation() {
+      if (!evalImageFiles.value.length) return
+      evalRunning.value = true; evalResults.value = null
+      evalProgress.value = '准备中...'
+      await nextTick()
+      await new Promise(resolve => setTimeout(resolve, 80))
+
+      try {
+        evalProgress.value = `正在组装 ${evalImageFiles.value.length} 张图片...`
+        await nextTick()
+
+        const form = new FormData()
+        for (const f of evalImageFiles.value) form.append('images', f)
+        for (const f of evalLabelFiles.value) form.append('labels', f)
+        form.append('scene_id', activeScene.value.id)
+        if (isTrafficScene.value) form.append('model_id', selectedTrafficModelId.value)
+        form.append('conf', evalConf.value)
+        form.append('iou', evalIou.value)
+        form.append('visual_limit', EVAL_VISUAL_LIMIT)
+
+        evalProgress.value = '正在对所有模型进行推理和评估...'
+        await nextTick()
+        const controller = new AbortController()
+        const timeout = setTimeout(() => controller.abort(), 600000)
+        const res = await fetch('/api/evaluate/full', {
+          method: 'POST',
+          body: form,
+          signal: controller.signal,
+        }).finally(() => clearTimeout(timeout))
+        const data = await res.json()
+        if (data.error) { alert(data.error); return }
+
+        evalProgress.value = '处理结果...'
+        await nextTick()
+
+        evalResults.value = data
+        evalComparison.value = data.comparison || { models: [], labels_provided: false }
+        evalModelResults.value = data.model_results || []
+
+        evalProgress.value = '渲染图表...'
+        await nextTick()
+        await new Promise(resolve => setTimeout(resolve, 30))
+        await renderCharts()
+        evalProgress.value = '完成'
+      } catch (e) {
+        if (e.name === 'AbortError') {
+          alert('评估请求超时（10分钟），图片数量过多导致处理时间过长。建议减少图片数量后重试。')
+        } else {
+          alert('评估失败: ' + e.message)
+        }
+      } finally {
+        evalRunning.value = false
+      }
+    }
+
+    // ── Chart Rendering ──
+    function destroyChart(key) {
+      if (key === 'metrics' && chartMetrics) { chartMetrics.destroy(); chartMetrics = null }
+      if (key === 'time' && chartTime) { chartTime.destroy(); chartTime = null }
+      if (key === 'det' && chartDetections) { chartDetections.destroy(); chartDetections = null }
+      if (key === 'pr' && chartPR) { chartPR.destroy(); chartPR = null }
+    }
+
+    function ensurePrTooltipPositioner() {
+      if (!window.Chart?.Tooltip?.positioners || Chart.Tooltip.positioners.prPointOffset) return
+      // 新增：PR 曲线 tooltip 偏离当前点击/悬停点，避免 mAP 弹窗遮挡被查看的点。
+      Chart.Tooltip.positioners.prPointOffset = function(elements, eventPosition) {
+        const fallback = elements?.[0]?.element?.tooltipPosition?.() || { x: 0, y: 0 }
+        const pos = eventPosition || fallback
+        const area = this?.chart?.chartArea || {}
+        const tooltipWidth = this?.width || 170
+        const tooltipHeight = this?.height || 70
+        const xOffset = 18
+        const yOffset = 18
+        const nearRight = area.right && pos.x + tooltipWidth + xOffset > area.right
+        const nearTop = area.top != null && pos.y - tooltipHeight - yOffset < area.top
+        return {
+          x: pos.x + (nearRight ? -xOffset : xOffset),
+          y: pos.y + (nearTop ? yOffset : -yOffset),
+          xAlign: nearRight ? 'right' : 'left',
+          yAlign: nearTop ? 'top' : 'bottom',
+        }
+      }
+    }
+
+    async function renderCharts() {
+      const colors = ['#3b5cc9', '#52c41a', '#faad14', '#ff4d4f', '#722ed1', '#13c2c2', '#eb2f96', '#fa8c16']
+
+      // ── Metrics Bar Chart ──
+      destroyChart('metrics')
+      const elMetrics = document.getElementById('chartMetrics')
+      if (elMetrics) {
+        const models_ = evalComparison.value.models
+        const labels = models_.map(m => m.model_name)
+        const hasMetrics = evalComparison.value.labels_provided
+        const datasets = [
+          { label: 'mAP@0.5', data: models_.map(m => m.mAP50 != null ? m.mAP50 * 100 : 0), backgroundColor: colors[0], borderRadius: 6 },
+          { label: 'Precision', data: models_.map(m => m.precision != null ? m.precision * 100 : 0), backgroundColor: colors[1], borderRadius: 6 },
+          { label: 'Recall', data: models_.map(m => m.recall != null ? m.recall * 100 : 0), backgroundColor: colors[2], borderRadius: 6 },
+          { label: 'F1-score', data: models_.map(m => m.f1 != null ? m.f1 * 100 : 0), backgroundColor: colors[3], borderRadius: 6 },
+        ]
+        if (!hasMetrics) {
+          // Without labels, show detection stats
+          datasets.length = 0
+          datasets.push({ label: '检测目标数', data: models_.map(m => m.total_detections), backgroundColor: colors[0], borderRadius: 6 })
+          datasets.push({ label: '检测类别数', data: models_.map(m => m.classes_detected * 5), backgroundColor: colors[5], borderRadius: 6 })
+        }
+        chartMetrics = new Chart(elMetrics, {
+          type: 'bar',
+          data: { labels, datasets },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: {
+              title: { display: true, text: hasMetrics ? '模型性能指标对比 (%)' : '模型检测结果对比', font: { size: 14 } },
+              tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + ctx.raw.toFixed(1) + (hasMetrics ? '%' : '') } }
+            },
+            scales: {
+              y: { beginAtZero: true, title: { display: true, text: hasMetrics ? '百分比 (%)' : '数量' } }
+            }
+          }
+        })
+      }
+
+      // ── Inference Time Chart ──
+      destroyChart('time')
+      const elTime = document.getElementById('chartTime')
+      if (elTime) {
+        const models_ = evalComparison.value.models
+        chartTime = new Chart(elTime, {
+          type: 'bar',
+          data: {
+            labels: models_.map(m => m.model_name),
+            datasets: [{
+              label: '平均推理时间 (ms)', data: models_.map(m => m.avg_infer_time_ms),
+              backgroundColor: models_.map((_, i) => colors[i % colors.length]),
+              borderRadius: 6,
+            }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { title: { display: true, text: '平均推理时间对比', font: { size: 14 } } },
+            scales: { y: { beginAtZero: true, title: { display: true, text: '毫秒 (ms)' } } }
+          }
+        })
+      }
+
+      // ── Detection Count Chart ──
+      destroyChart('det')
+      const elDet = document.getElementById('chartDetections')
+      if (elDet) {
+        const models_ = evalComparison.value.models
+        chartDetections = new Chart(elDet, {
+          type: 'bar',
+          data: {
+            labels: models_.map(m => m.model_name),
+            datasets: [{
+              label: '检测目标总数', data: models_.map(m => m.total_detections),
+              backgroundColor: models_.map((_, i) => colors[(i + 2) % colors.length]),
+              borderRadius: 6,
+            }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { title: { display: true, text: '总检测目标数对比', font: { size: 14 } } },
+            scales: { y: { beginAtZero: true } }
+          }
+        })
+      }
+
+      // ── PR Curve ──
+      destroyChart('pr')
+      ensurePrTooltipPositioner()
+      const elPR = document.getElementById('chartPR')
+      if (elPR && evalModelResults.value.length) {
+        const lineColors = ['#3b5cc9', '#52c41a', '#faad14', '#ff4d4f', '#722ed1', '#13c2c2']
+        const datasets = []
+        let mi = 0
+        for (const mr of evalModelResults.value) {
+          if (!mr.metrics || !mr.metrics.pr_curve) continue
+          const color = lineColors[mi % lineColors.length]
+          // Aggregate all class PR curves into a single mAP curve
+          const allPoints = []
+          for (const [clsId, pts] of Object.entries(mr.metrics.pr_curve)) {
+            if (pts && pts.length) {
+              for (const pt of pts) allPoints.push({ r: pt.r, p: pt.p })
+            }
+          }
+          if (allPoints.length) {
+            // Sort by recall ascending, then average precision at each recall level
+            allPoints.sort((a, b) => a.r - b.r)
+            // Sample evenly
+            const sampled = []
+            const step = Math.max(1, Math.floor(allPoints.length / 40))
+            for (let i = 0; i < allPoints.length; i += step) sampled.push(allPoints[i])
+            if (sampled[sampled.length - 1] !== allPoints[allPoints.length - 1]) sampled.push(allPoints[allPoints.length - 1])
+
+            datasets.push({
+              label: mr.model_name + ' (mAP: ' + (mr.metrics.mAP50 != null ? (mr.metrics.mAP50 * 100).toFixed(1) + '%' : 'N/A') + ')',
+              data: sampled.map(p => ({ x: p.r, y: p.p })),
+              borderColor: color, backgroundColor: color + '20',
+              borderWidth: 2, pointRadius: 0, tension: 0.3, fill: false,
+            })
+          }
+          mi++
+        }
+        if (datasets.length) {
+          chartPR = new Chart(elPR, {
+            type: 'line',
+            data: { datasets },
+            options: {
+              responsive: true, maintainAspectRatio: false,
+              interaction: { mode: 'nearest', intersect: false },
+              plugins: {
+                title: { display: true, text: 'Precision-Recall 曲线', font: { size: 14 } },
+                tooltip: {
+                  position: 'prPointOffset',
+                  caretPadding: 8,
+                  caretSize: 6,
+                  callbacks: {
+                    title: items => items[0]?.dataset?.label || 'PR 曲线',
+                    label: ctx => 'Recall ' + (ctx.parsed.x * 100).toFixed(1) + '% · Precision ' + (ctx.parsed.y * 100).toFixed(1) + '%',
+                  },
+                },
+              },
+              scales: {
+                x: { type: 'linear', title: { display: true, text: 'Recall' }, min: 0, max: 1.05 },
+                y: { title: { display: true, text: 'Precision' }, min: 0, max: 1.05 },
+              }
+            }
+          })
+        }
+      }
+    }
+
+    // ── Computed Properties ──
+    const bestModel = computed(() => {
+      const ms = evalComparison.value.models || []
+      let best = null, bestF1 = -1
+      for (const m of ms) {
+        if (m.f1 != null && m.f1 > bestF1) { bestF1 = m.f1; best = m.model_id }
+      }
+      return best || (ms[0]?.model_id)
+    })
+    const maxMap = computed(() => Math.max(...(evalComparison.value.models || []).map(m => m.mAP50 ?? -1)))
+    const maxPrec = computed(() => Math.max(...(evalComparison.value.models || []).map(m => m.precision ?? -1)))
+    const maxRec = computed(() => Math.max(...(evalComparison.value.models || []).map(m => m.recall ?? -1)))
+    const maxF1 = computed(() => Math.max(...(evalComparison.value.models || []).map(m => m.f1 ?? -1)))
+    const clsIdDiag = computed(() => evalModelResults.value[0]?.cls_id_diag || null)
+    const hasPRCurves = computed(() => evalModelResults.value.some(mr => mr.metrics && mr.metrics.pr_curve && Object.keys(mr.metrics.pr_curve).length))
+    const hasConfusionMatrices = computed(() => evalModelResults.value.some(mr => mr.metrics && Object.keys(mr.metrics.confusion_matrix || {}).length))
+    const hasPerClassMetrics = computed(() => evalModelResults.value.some(mr => mr.metrics && mr.metrics.per_class && mr.metrics.per_class.length))
+    const showEvalModelCompareCharts = computed(() => evalComparison.value.models.length > 1)
+    const isTT100KFinalEvalSelected = computed(() => isTrafficScene.value && selectedTrafficModelId.value === 'traffic_sign_tt100k')
+    const offlineArtifacts = computed(() => evalModelResults.value[0]?.offline_artifacts || null)
+    // 新增：只给当前实际显示的评估板块连续编号，解决 3/4/5/6 被条件隐藏后页面跳号的问题。
+    const evalVisibleSections = computed(() => {
+      const sections = ['metrics', 'metricChart']
+      if (showEvalModelCompareCharts.value) sections.push('time', 'detections')
+      if (hasPRCurves.value) sections.push('pr')
+      if (offlineArtifacts.value) sections.push('artifacts')
+      if (hasConfusionMatrices.value) sections.push('confusion')
+      if (hasPerClassMetrics.value) sections.push('perClass')
+      sections.push('visuals')
+      return sections
+    })
+    function evalSectionNo(key) {
+      const idx = evalVisibleSections.value.indexOf(key)
+      return idx >= 0 ? idx + 1 : ''
+    }
+    const evalSummary = computed(() => {
+      const models = evalComparison.value.models || []
+      const best = models.find(m => m.model_id === bestModel.value) || models[0] || {}
+      const totalDetections = models.reduce((sum, m) => sum + (m.total_detections || 0), 0)
+      const avgTime = models.length
+        ? models.reduce((sum, m) => sum + (m.avg_infer_time_ms || 0), 0) / models.length
+        : 0
+      const classesDetected = Math.max(0, ...models.map(m => m.classes_detected || 0))
+      return {
+        map50: best.mAP50 != null ? (best.mAP50 * 100).toFixed(1) + '%' : '—',
+        f1: best.f1 != null ? (best.f1 * 100).toFixed(1) + '%' : '—',
+        totalDetections,
+        avgTime: avgTime ? avgTime.toFixed(1) : '—',
+        classesDetected,
+      }
+    })
+
+    const classNames = computed(() => activeClasses.value)
+
+    function artifactHref(file) {
+      return file?.url || ('/api/tt100k/final-eval/file?path=' + encodeURIComponent(file?.path || ''))
+    }
+
+    // 新增：加载实践/zzy中已生成的 TT100K 最终模型评估报告，不需要重新选择图片推理。
+    async function loadTT100KFinalEval() {
+      if (tt100kPresetLoading.value) return
+      tt100kPresetLoading.value = true
+      closeEvalPreview()
+      try {
+        const res = await fetch('/api/tt100k/final-eval')
+        const data = await res.json()
+        if (data.error) { alert(data.error); return }
+        evalResults.value = data
+        evalComparison.value = data.comparison || { models: [], labels_provided: true }
+        evalModelResults.value = data.model_results || []
+        await nextTick()
+        await renderCharts()
+      } catch (e) {
+        alert('加载 TT100K 已有评估结果失败: ' + e.message)
+      } finally {
+        tt100kPresetLoading.value = false
+      }
+    }
+
+    function cmClasses(mr) {
+      const cm = mr.metrics?.confusion_matrix || {}
+      const classes = new Set()
+      for (const k of Object.keys(cm)) { classes.add(k); for (const k2 of Object.keys(cm[k]||{})) classes.add(k2) }
+      return Array.from(classes).sort((a,b) => parseInt(a) - parseInt(b))
+    }
+
+    function visualizedEvalImages(mr) {
+      return (mr.per_image || []).filter(item => item.result_image).slice(0, EVAL_VISUAL_LIMIT)
+    }
+
+
+    function randomEvalImageFiles(limit) {
+      const files = [...evalImageFiles.value]
+      for (let i = files.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[files[i], files[j]] = [files[j], files[i]]
+      }
+      return files.slice(0, Math.min(limit, files.length))
+    }
+
+    // 新增：随机换一批可视化图片，只对抽中的少量图片重新推理，避免重新评估全部图片。
+    async function refreshEvalVisualSamples() {
+      if (!evalImageFiles.value.length || !evalModelResults.value.length || evalVisualRefreshing.value) return
+      evalVisualRefreshing.value = true
+      closeEvalPreview()
+
+      try {
+        const form = new FormData()
+        for (const f of randomEvalImageFiles(EVAL_VISUAL_LIMIT)) form.append('images', f)
+        const sceneId = evalComparison.value.scene_id || activeScene.value.id
+        const modelId = evalComparison.value.model_id || selectedTrafficModelId.value
+        form.append('scene_id', sceneId)
+        form.append('model_id', modelId)
+        form.append('conf', evalConf.value)
+        form.append('iou', evalIou.value)
+        form.append('visual_limit', EVAL_VISUAL_LIMIT)
+
+        const res = await fetch('/api/evaluate/visual-sample', { method: 'POST', body: form })
+        const data = await res.json()
+        if (data.error) { alert(data.error); return }
+
+        const sampled = data.per_image || []
+        if (!sampled.length) return
+
+        const targetModelId = data.model_id || evalModelResults.value[0]?.model_id
+        evalModelResults.value = evalModelResults.value.map(mr => {
+          if (mr.model_id !== targetModelId) return mr
+          const sampledNames = new Set(sampled.map(item => item.filename))
+          const nonVisual = (mr.per_image || []).filter(item => !sampledNames.has(item.filename))
+          return {
+            ...mr,
+            per_image: sampled.concat(nonVisual.map(item => {
+              const { result_image, visualized, ...rest } = item
+              return rest
+            })),
+            visualized_images: sampled.length,
+          }
+        })
+      } catch (e) {
+        alert('随机换一批失败: ' + e.message)
+      } finally {
+        evalVisualRefreshing.value = false
+      }
+    }
+
+    // 新增：按页面展示顺序收集可视化图片，保证预览滚轮切换顺序和缩略图顺序一致。
+    function flattenedEvalPreviewImages() {
+      const images = []
+      for (const mr of evalModelResults.value || []) {
+        for (const item of visualizedEvalImages(mr)) {
+          images.push({
+            ...item,
+            model_id: mr.model_id,
+            model_name: mr.model_name,
+          })
+        }
+      }
+      return images
+    }
+
+    function openEvalPreview(mr, idx) {
+      const images = flattenedEvalPreviewImages()
+      if (!images.length) return
+
+      let startIndex = 0
+      for (const modelResult of evalModelResults.value || []) {
+        if (modelResult.model_id === mr.model_id) break
+        startIndex += visualizedEvalImages(modelResult).length
+      }
+
+      evalPreviewImages.value = images
+      evalPreviewIndex.value = Math.min(startIndex + idx, images.length - 1)
+      evalPreviewOpen.value = true
+      nextTick(() => document.querySelector('.eval-preview-inline')?.focus())
+    }
+
+    function closeEvalPreview() {
+      evalPreviewOpen.value = false
+      evalPreviewImages.value = []
+      evalPreviewIndex.value = 0
+    }
+
+    function stepEvalPreview(delta) {
+      const total = evalPreviewImages.value.length
+      if (total <= 1) return
+      evalPreviewIndex.value = (evalPreviewIndex.value + delta + total) % total
+    }
+
+    function onEvalPreviewWheel(e) {
+      if (evalPreviewWheelLocked.value) return
+      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX
+      if (Math.abs(delta) < 4) return
+      stepEvalPreview(delta > 0 ? 1 : -1)
+      evalPreviewWheelLocked.value = true
+      setTimeout(() => { evalPreviewWheelLocked.value = false }, 180)
+    }
+
+    watch(evalResults, () => closeEvalPreview())
+    watch(activeTab, () => closeEvalPreview())
+
+    // ── Export ──
+    function exportEvalCSV() {
+      const models_ = evalComparison.value.models || []
+      if (!models_.length) return
+      let csv = '模型,mAP@0.5,Precision,Recall,F1-score,检测数,检测类别数,平均推理时间(ms)\n'
+      for (const m of models_) {
+        csv += [
+          m.model_name,
+          m.mAP50 != null ? m.mAP50 : 'N/A',
+          m.precision != null ? m.precision : 'N/A',
+          m.recall != null ? m.recall : 'N/A',
+          m.f1 != null ? m.f1 : 'N/A',
+          m.total_detections,
+          m.classes_detected,
+          m.avg_infer_time_ms,
+        ].join(',') + '\n'
+      }
+      const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = 'model_evaluation_' + new Date().toISOString().slice(0,10) + '.csv'
+      a.click()
+    }
+
+    function exportEvalJSON() {
+      const data = { comparison: evalComparison.value, model_results: evalModelResults.value }
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = 'model_evaluation_' + new Date().toISOString().slice(0,10) + '.json'
+      a.click()
+    }
+
+    function printEvalReport() {
+      window.print()
+    }
+
+    return {
+      // Common
+      activeTab,
+      // Tab 1
+      conf, iou, uploadedImage, isDragging, detecting, result, resultImage,
+      imageStyle,
+      detViewMode, copySuccess, showConfigDetails,
+      scenes, activeScene, trafficModels, selectedTrafficModelId,
+      activeModelName, isTrafficScene, selectScene, selectTrafficModel,
+      sortedDetections, sortedClassCount, clsColor, confGradient,
+      onFileSelect, onDrop, clearImage, runDetection, downloadResult,
+      copyReport, exportDetectionsCSV,
+      // Tab 2
+      evalImageFiles, evalThumbs, evalLabelFiles, evalDrag, evalConf, evalIou,
+      evalRunning, evalProgress, evalResults, evalComparison, evalModelResults,
+      evalVisualRefreshing, tt100kPresetLoading,
+      onEvalFilesSelect, onEvalDrop, clearEvalImages,
+      onEvalLabelsSelect, onLabelDrop,
+      runEvaluation, refreshEvalVisualSamples, loadTT100KFinalEval,
+      // Computed
+      bestModel, maxMap, maxPrec, maxRec, maxF1,
+      hasPRCurves, hasConfusionMatrices, hasPerClassMetrics, showEvalModelCompareCharts, evalSummary,
+      clsIdDiag, isTT100KFinalEvalSelected, offlineArtifacts, artifactHref,
+      evalSectionNo, classNames, cmClasses, visualizedEvalImages,
+      evalPreviewOpen, evalPreviewImages, evalPreviewIndex, evalPreviewCurrent,
+      openEvalPreview, closeEvalPreview, stepEvalPreview, onEvalPreviewWheel,
+      EVAL_VISUAL_LIMIT,
+      // Export
+      exportEvalCSV, exportEvalJSON, printEvalReport,
+    }
+  }
+}).mount('#app')
+</script>
+<!-- 热重载：每 2 秒检测 index.html 是否变化，变化则自动刷新 -->
+<script>
+;(function() {
+  let lastMtime = 0
+  async function check() {
+    try {
+      const res = await fetch('/api/reload-mtime')
+      const { mtime } = await res.json()
+      if (!lastMtime) { lastMtime = mtime; return }
+      if (mtime !== lastMtime) {
+        console.log('[reload] index.html changed, reloading...')
+        window.location.reload()
+      }
+    } catch(e) { /* ignore network errors */ }
+  }
+  check() // 首次获取基准
+  setInterval(check, 2000)
+})()
+</script>
+</body>
+</html>

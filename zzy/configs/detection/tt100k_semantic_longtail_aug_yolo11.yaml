@@ -1,0 +1,62 @@
+# TT100K fine-grained semantic detection with train-only long-tail augmentation.
+
+experiment:
+  name: tt100k_semantic_longtail_aug_yolo11n
+  task: detect
+  framework_name: TT100K-LongTailAug-Semantic-YOLO11
+  description: >
+    Fine-grained Chinese traffic-sign semantic detection on real road images.
+    This experiment keeps the full 201-class TT100K task and applies train-only
+    long-tail targeted augmentation to improve rare-class learning.
+
+dataset:
+  name: TT100K-longtail-aug
+  path: datasets/processed/detection_longtail_aug/tt100k_semantic_longtail_aug.yaml
+  mapping: datasets/processed/detection_longtail_aug/tt100k_class_mapping.csv
+  raw_root: datasets/raw/TT100K/tt100k_2021
+  classes_policy: keep_full_201_classes
+  notes:
+    - The original 201-class detection dataset is preserved as the baseline.
+    - Augmentation is generated only from the train split.
+    - The val and test splits are copied or hard-linked unchanged.
+    - Unknown Chinese semantic labels must stay as review items until manually confirmed.
+
+training:
+  model: yolo11n.pt
+  imgsz: 960
+  epochs: 100
+  batch: 16
+  target_gpu_memory_gb: 6.4
+  cls_pw: 0.5
+  seed: 42
+  patience: 25
+  workers: 0
+  device: auto
+  optimizer: auto
+  cos_lr: true
+  pretrained: true
+  deterministic: false
+
+augmentation:
+  degrees: 5.0
+  translate: 0.08
+  scale: 0.35
+  shear: 0.0
+  perspective: 0.0005
+  flipud: 0.0
+  fliplr: 0.0
+  hsv_h: 0.005
+  hsv_s: 0.20
+  hsv_v: 0.20
+  mosaic: 0.8
+  mixup: 0.0
+  copy_paste: 0.0
+
+output:
+  root: output/tt100k_semantic_longtail_aug
+  project: output/tt100k_semantic_longtail_aug/runs
+  name: tt100k_semantic_longtail_aug_yolo11n
+  weights_dir: output/tt100k_semantic_longtail_aug/weights
+  final_weight: tt100k_semantic_longtail_aug_yolo11n.pt
+  reports_dir: output/tt100k_semantic_longtail_aug/reports
+  predictions_dir: output/tt100k_semantic_longtail_aug/predictions

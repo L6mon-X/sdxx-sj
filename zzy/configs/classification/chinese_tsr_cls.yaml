@@ -1,0 +1,62 @@
+# Chinese traffic-sign semantic classification config.
+# Main route: TSRD 58-class recognition with YOLO11-cls.
+
+experiment:
+  name: chinese_tsr_yolo11_cls
+  task: classify
+  framework_name: TSRD-YOLO11-CLS
+  description: >
+    Fine-grained Chinese traffic sign semantic recognition using the TSRD
+    classification dataset. This branch is independent from the earlier
+    3-class GTSDB detector.
+
+dataset:
+  name: TSRD
+  path: datasets/processed/classification
+  classes: 58
+  mapping: datasets/processed/classification/class_mapping.csv
+  semantic_labels: datasets/processed/classification/tsrd_semantic_labels.csv
+  split_manifest: datasets/processed/classification/split_manifest.csv
+  notes:
+    - Official TSRD train is stratified into train/val.
+    - Official TSRD test is kept as the independent test split.
+    - Full 58-class training is retained for semantic coverage.
+    - Long-tail classes should be monitored during validation.
+
+training:
+  # Use the local cached weight to avoid waiting on network download during training.
+  model: C:/Users/34395/anaconda3/condabin/ultralytics/yolo11n-cls.pt
+  imgsz: 320
+  epochs: 80
+  batch: 0.75
+  seed: 42
+  patience: 20
+  # Windows + OpenCV classification dataloader can occasionally return empty images
+  # with multi-process workers. Use 0 for stability.
+  workers: 0
+  device: auto
+  optimizer: auto
+  cos_lr: true
+  pretrained: true
+  deterministic: false
+
+augmentation:
+  # Conservative policy: traffic-sign color and shape carry semantic meaning.
+  degrees: 5.0
+  translate: 0.06
+  scale: 0.20
+  shear: 0.0
+  perspective: 0.0
+  flipud: 0.0
+  fliplr: 0.0
+  hsv_h: 0.005
+  hsv_s: 0.15
+  hsv_v: 0.15
+  erasing: 0.1
+
+output:
+  root: output
+  project: output/runs
+  name: chinese_tsr_yolo11n_cls
+  weights_dir: output/weights
+  reports_dir: output/reports

@@ -1,0 +1,48 @@
+# 新增：GitHub 发布仅保留源码、配置、报告和必要演示权重，排除大数据集与训练中间产物。
+
+# Python / editor cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+.idea/
+.vscode/
+
+# Local environments and logs
+.venv/
+venv/
+env/
+*.log
+*.tmp
+*.bak
+
+# 大型原始数据集不进入 Git，README 中保留下载来源和目录说明。
+datasets/helmet/images/
+datasets/helmet/labels/
+datasets/mask/images/
+datasets/mask/labels/
+datasets/traffic_sign/images/
+datasets/traffic_sign/labels/
+datasets/analysis/
+zzy/datasets/raw/
+zzy/datasets/processed/
+zzy/datasets/analysis/
+
+# 训练运行目录通常可复现，避免把大量中间图片、日志和重复权重上传。
+runs/
+zzy/scripts/train/*.pt
+zzy/output/*
+!zzy/output/tt100k_semantic_longtail_aug_yolo11s960/
+!zzy/output/tt100k_semantic_longtail_aug_yolo11s960/**
+zzy/output/tt100k_semantic_longtail_aug_yolo11s960/runs/tt100k_semantic_longtail_aug_yolo11s960/weights/
+zzy/output/tt100k_semantic_longtail_aug_yolo11s960/runs/tt100k_semantic_longtail_aug_yolo11s960/train_batch*.jpg
+
+# 保留 yolo-app 源码，不上传本机绝对路径软链接和通用预训练权重；交付模型放在 invicible/weights。
+yolo-app/weights/
+
+# 大型预测明细可按需本地生成，默认只保留阈值汇总与抽样说明。
+zzy/output/tt100k_semantic_longtail_aug_yolo11s960/predictions/threshold_analysis/samples/
+zzy/output/tt100k_semantic_longtail_aug_yolo11s960/predictions/threshold_analysis/prediction_records.jsonl
+zzy/output/tt100k_semantic_longtail_aug_yolo11s960/predictions/threshold_analysis/per_image_eval_at_recommended_threshold.csv

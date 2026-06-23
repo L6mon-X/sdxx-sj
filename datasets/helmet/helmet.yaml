@@ -1,0 +1,10 @@
+# YOLO dataset config for helmet detection.
+# If the workspace is moved, update the absolute path below.
+path: C:/Users/34395/Desktop/深度学习实践课程文档/datasets/helmet
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: head
+  1: helmet

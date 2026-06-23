@@ -1,0 +1,17 @@
+{
+  "generated_at": "2026-06-20 15:46:25",
+  "weight": "C:\\Users\\34395\\Desktop\\深度学习实践课程文档\\Chinese traffic-sign\\output\\tt100k_semantic_longtail_aug_yolo11s960\\weights\\tt100k_semantic_longtail_aug_yolo11s960.pt",
+  "dataset": "C:\\Users\\34395\\Desktop\\深度学习实践课程文档\\Chinese traffic-sign\\datasets\\processed\\detection_longtail_aug\\tt100k_semantic_longtail_aug.yaml",
+  "split": "test",
+  "imgsz": "960",
+  "images": "3016",
+  "precision": "0.756948",
+  "recall": "0.712416",
+  "map50": "0.768200",
+  "map50_95": "0.619679",
+  "run_dir": "C:\\Users\\34395\\Desktop\\深度学习实践课程文档\\Chinese traffic-sign\\output\\tt100k_semantic_longtail_aug_yolo11s960\\runs\\tt100k_semantic_longtail_aug_yolo11s960_test_eval",
+  "metrics_json": "C:\\Users\\34395\\Desktop\\深度学习实践课程文档\\Chinese traffic-sign\\output\\tt100k_semantic_longtail_aug_yolo11s960\\reports\\tt100k_semantic_test_metrics.json",
+  "summary_csv": "C:\\Users\\34395\\Desktop\\深度学习实践课程文档\\Chinese traffic-sign\\output\\tt100k_semantic_longtail_aug_yolo11s960\\reports\\tt100k_semantic_test_summary.csv",
+  "per_class_csv": "C:\\Users\\34395\\Desktop\\深度学习实践课程文档\\Chinese traffic-sign\\output\\tt100k_semantic_longtail_aug_yolo11s960\\reports\\tt100k_semantic_test_per_class.csv",
+  "long_tail_group_summary_csv": "C:\\Users\\34395\\Desktop\\深度学习实践课程文档\\Chinese traffic-sign\\output\\tt100k_semantic_longtail_aug_yolo11s960\\reports\\tt100k_semantic_test_long_tail_group_summary.csv"
+}
